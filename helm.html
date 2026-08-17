@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helm</title>
+<style>
+  :root{
+    --bg:#080b0c; --band:#0d1517; --panel:#111a1b; --panel-2:#0e1516;
+    --line:#1c2729; --line-soft:#16201f;
+    --ink:#e9e7e3; --dim:#7d8b8d; --dimmer:#5b6668;
+    --amber:#e3a94f; --amber-ink:#1a1206; --amber-soft:#e9c07d;
+    --red:#e2695a; --mint:#a9d6bd; --mint-ink:#10241a;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    --radius:10px;
+
+    /* dark is the default */
+    color-scheme:dark;
+    --input-bg:#0a1011; --send-bg:#0a1112;
+    --hover-line:#2b3839; --danger-line:#432a27;
+    --submit-bg:#3d3018; --submit-line:#4d3c1c; --submit-hover:#4a3a1c;
+    --track:#182122; --sel-bg:#16211f;
+    --shadow:rgba(0,0,0,.6); --placeholder:#4d5758;
+  }
+
+  html[data-theme="light"]{
+    color-scheme:light;
+    --bg:#f4f6f5; --band:#e7edeb; --panel:#ffffff; --panel-2:#fbfcfc;
+    --line:#ccd7d5; --line-soft:#e0e7e6;
+    --ink:#14201f; --dim:#5a6a6b; --dimmer:#7c8a8b;
+    --amber:#a76d10; --amber-ink:#fffaf1; --amber-soft:#835407;
+    --red:#c03a29; --mint:#2e7c54; --mint-ink:#ffffff;
+    --input-bg:#ffffff; --send-bg:#ffffff;
+    --hover-line:#9fb0ae; --danger-line:#e0aca3;
+    --submit-bg:#f7ecd6; --submit-line:#e2ca97; --submit-hover:#f1e0bc;
+    --track:#dde5e3; --sel-bg:#e4f0e9;
+    --shadow:rgba(20,32,31,.16); --placeholder:#9aa7a8;
+  }
+  html[data-theme="light"] .day{box-shadow:inset 0 0 0 1px var(--line-soft)}
+  html[data-theme="light"] .done{font-weight:600}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  html{background:var(--bg)}
+  body{background:var(--bg);color:var(--ink);transition:background .15s ease,color .15s ease;font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer}
+  button[disabled]{opacity:.5;cursor:default}
+  input,select,textarea{font-family:var(--mono)}
+  :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 32px;border-bottom:1px solid var(--line)}
+  .wordmark{font-family:var(--mono);font-size:19px;letter-spacing:.42em;font-weight:600}
+  .wordmark span{color:var(--amber)}
+  .topright{display:flex;align-items:center;gap:18px}
+  .synced{font-family:var(--mono);font-size:12.5px;color:var(--dim);display:flex;align-items:center;gap:7px}
+  .synced .dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--dim);border-top-color:transparent;transition:border-color .2s}
+  .synced.busy .dot{border-color:var(--amber);border-top-color:transparent;animation:spin .7s linear infinite}
+  .synced.bad .dot{border-color:var(--red)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .themebtn{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:6px;
+            width:36px;height:36px;font-size:15px;line-height:1;padding:0}
+  .themebtn:hover{color:var(--amber-soft);border-color:var(--amber)}
+  .whoami{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .whoami button{background:transparent;border:0;color:var(--dim);font-family:var(--mono);font-size:12.5px;letter-spacing:.16em;padding:9px 22px}
+  .whoami button[aria-pressed="true"]{background:var(--amber);color:var(--amber-ink);font-weight:600}
+
+  .brief{background:var(--band);padding:28px 32px 30px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.24em;color:var(--dimmer);text-transform:uppercase}
+  .brief h1{font-size:30px;line-height:1.32;font-weight:600;margin:14px 0 22px;max-width:60ch;letter-spacing:-.01em}
+  .brief h1 .slip{color:var(--red)}
+  .brief h1 .today{color:var(--amber-soft)}
+  .briefbtns{display:flex;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:9px;border-radius:7px;padding:11px 18px;font-size:14.5px;font-weight:500;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+  .btn:hover{border-color:var(--hover-line)}
+  .btn.primary{background:var(--amber);color:var(--amber-ink);border-color:var(--amber);font-weight:600}
+  .btn.primary:hover{background:var(--amber-soft)}
+  .sendbox{margin-top:20px}
+  .sendbox textarea{width:100%;min-height:300px;background:var(--send-bg);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;font-size:13.5px;line-height:1.75;resize:vertical}
+  .sendnote{font-family:var(--mono);font-size:12.5px;color:var(--dimmer);margin-top:9px}
+
+  .tabs{display:flex;gap:4px;padding:0 32px;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tabs button{background:transparent;border:0;border-bottom:2px solid transparent;color:var(--dim);font-family:var(--mono);font-size:13.5px;letter-spacing:.14em;padding:20px 18px;display:flex;align-items:center;gap:10px;white-space:nowrap}
+  .tabs button:hover{color:var(--ink)}
+  .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--amber)}
+  .pill{background:var(--amber);color:var(--amber-ink);font-weight:700;border-radius:20px;padding:1px 9px;font-size:12px;letter-spacing:0}
+
+  main{padding:26px 32px 60px;max-width:1500px}
+  .chips{display:flex;gap:11px;flex-wrap:wrap;margin-bottom:22px}
+  .chip{background:transparent;border:1px solid var(--line);border-radius:20px;color:var(--dim);font-family:var(--mono);font-size:13px;padding:7px 18px}
+  .chip[aria-pressed="true"]{border-color:var(--amber);color:var(--amber-soft)}
+
+  .card{background:var(--panel-2);border:1px solid var(--line-soft);border-radius:var(--radius);padding:22px;max-width:1150px}
+  .grid{display:grid;gap:18px 22px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .field{display:flex;flex-direction:column;gap:9px;min-width:0}
+  .field.span{grid-column:1/-1}
+  label{font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;color:var(--dimmer);text-transform:uppercase}
+  input,select,textarea{background:var(--input-bg);border:1px solid var(--line);border-radius:7px;color:var(--ink);padding:13px 15px;font-size:14.5px;width:100%}
+  input::placeholder,textarea::placeholder{color:var(--placeholder)}
+  textarea{min-height:96px;resize:vertical;line-height:1.6}
+  select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 21px,calc(100% - 14px) 21px;background-size:6px 6px;background-repeat:no-repeat;padding-right:40px}
+  .submit{margin-top:20px;background:var(--submit-bg);color:var(--amber-soft);border:1px solid var(--submit-line);border-radius:7px;padding:12px 20px;font-size:14.5px;font-weight:500}
+  .submit:hover{background:var(--submit-hover)}
+
+  .empty{border:1px dashed var(--line);border-radius:var(--radius);padding:52px 24px;text-align:center;color:var(--dim);max-width:1150px;margin-top:20px}
+  .rows{display:flex;flex-direction:column;gap:14px;margin-top:22px;max-width:1150px}
+  .row{background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);padding:18px 20px;display:flex;gap:18px;align-items:flex-start}
+  .row.late{border-left:3px solid var(--red)}
+  .row.warn{border-left:3px solid var(--amber)}
+  .row.going{opacity:.4}
+  .row .body{flex:1;min-width:0}
+  .tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:3px 9px;text-transform:uppercase}
+  .row h3{font-size:17px;font-weight:600;margin:11px 0 7px;word-break:break-word}
+  .meta{font-family:var(--mono);font-size:12.5px;color:var(--dim)}
+  .meta .red{color:var(--red)}
+  .rowacts{display:flex;gap:9px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+  .done{background:var(--mint);color:var(--mint-ink);border:0;border-radius:7px;padding:10px 17px;font-weight:600;font-size:14px}
+  .done:hover{filter:brightness(1.07)}
+  .ghost{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:7px;padding:10px 14px;font-size:14px}
+  .ghost:hover{color:var(--ink);border-color:var(--hover-line)}
+  .ghost.danger:hover{color:var(--red);border-color:var(--danger-line)}
+  .context{margin-top:11px;color:var(--dim);font-size:14px;border-left:2px solid var(--line);padding-left:13px}
+
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden;max-width:1150px}
+  .tile{padding:22px;border-right:1px solid var(--line-soft);background:var(--panel-2)}
+  .tile:last-child{border-right:0}
+  .tile .k{font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;color:var(--dimmer)}
+  .tile .v{font-family:var(--mono);font-size:26px;margin-top:22px}
+  .tile .v.in,.tile .v.left{color:var(--mint)}
+  .tile .v.owed{color:var(--amber-soft)}
+  .exposure,.lock{margin-top:18px;background:var(--panel-2);border:1px solid var(--line-soft);border-radius:var(--radius);padding:18px 20px;max-width:1150px}
+  .exposure .top{display:flex;justify-content:space-between;gap:20px;font-family:var(--mono);font-size:13px;color:var(--dim);flex-wrap:wrap}
+  .bar{height:5px;border-radius:3px;background:var(--track);margin-top:14px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--amber)}
+  .bar i.over{background:var(--red)}
+  .lock p{font-family:var(--mono);font-size:13px;color:var(--dim);margin:12px 0 0;line-height:1.7}
+  .lock .caps{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap}
+  .lock .caps input{max-width:210px}
+  .ledger{margin-top:18px;max-width:1150px}
+  .lrow{display:flex;justify-content:space-between;gap:20px;align-items:center;padding:15px 20px;border:1px solid var(--line-soft);border-radius:var(--radius);background:var(--panel);margin-bottom:11px;flex-wrap:wrap}
+  .lrow .amt{font-family:var(--mono);font-size:16px}
+  .lrow .amt.out{color:var(--amber-soft)}
+  .lrow .amt.in{color:var(--mint)}
+
+  .logbanner{border:1px solid var(--line-soft);background:var(--panel-2);border-radius:var(--radius);padding:16px 20px;font-family:var(--mono);font-size:13px;color:var(--dim);max-width:1150px}
+  .logtable{margin-top:22px;max-width:1150px}
+  .logline{display:grid;grid-template-columns:170px 100px 1fr;gap:18px;padding:15px 0;border-bottom:1px solid var(--line-soft);font-family:var(--mono);font-size:13.5px;line-height:1.6}
+  .logline .when{color:var(--dim)}
+  .logline .who{color:var(--amber-soft)}
+  .logline .what{word-break:break-word}
+  .more{margin-top:20px}
+
+  /* calendar */
+  .cal{max-width:1150px;border:1px solid var(--line-soft);border-radius:var(--radius);background:var(--panel-2);padding:18px;margin-bottom:26px}
+  .calhead{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .calhead .mo{font-family:var(--mono);font-size:14px;letter-spacing:.16em;text-transform:uppercase;flex:1}
+  .calnav{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:6px;width:34px;height:34px;font-size:16px;line-height:1}
+  .calnav:hover{color:var(--ink);border-color:var(--hover-line)}
+  .caltoday{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:6px;padding:8px 14px;font-family:var(--mono);font-size:12px;letter-spacing:.12em}
+  .caltoday:hover{color:var(--amber-soft);border-color:var(--amber)}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--dimmer);text-align:center;padding-bottom:8px}
+  .day{position:relative;background:var(--input-bg);border:1px solid transparent;border-radius:8px;color:var(--ink);
+       min-height:62px;padding:8px 8px 6px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-family:var(--mono);font-size:13px}
+  .day:hover{border-color:var(--hover-line)}
+  .day.other{opacity:.28}
+  .day.today{border-color:var(--amber)}
+  .day.today .n{color:var(--amber-soft);font-weight:700}
+  .day.sel{background:var(--sel-bg);border-color:var(--mint)}
+  .marks{display:flex;gap:4px;flex-wrap:wrap}
+  .marks i{width:6px;height:6px;border-radius:50%;display:block}
+  .marks i.ev{background:var(--mint)}
+  .marks i.due{background:var(--amber)}
+  .marks i.late{background:var(--red)}
+  .callegend{display:flex;gap:18px;margin-top:14px;font-family:var(--mono);font-size:11.5px;color:var(--dimmer);flex-wrap:wrap}
+  .callegend span{display:flex;align-items:center;gap:7px}
+  .callegend i{width:6px;height:6px;border-radius:50%;display:block}
+  @media (max-width:640px){ .day{min-height:48px;font-size:11.5px;padding:6px 5px} .cal{padding:12px} .calgrid{gap:4px} }
+
+  .foot{margin-top:40px;color:var(--dim);font-size:14px;max-width:74ch;line-height:1.65}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:13px 20px;font-size:14px;box-shadow:0 12px 34px var(--shadow);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:50;max-width:min(560px,92vw)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px)}
+  .toast.bad{border-color:var(--danger-line)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @media (max-width:860px){
+    .topbar,.brief,.tabs,main{padding-left:18px;padding-right:18px}
+    .brief h1{font-size:23px}
+    .grid,.grid.two{grid-template-columns:1fr}
+    .tiles{grid-template-columns:repeat(2,1fr)}
+    .tile{border-bottom:1px solid var(--line-soft)}
+    .logline{grid-template-columns:1fr;gap:4px}
+    .row{flex-direction:column}
+    .rowacts{width:100%;justify-content:flex-start}
+  }
+</style>
+<script>
+  /* runs before body paints: system preference now, stored preference a moment later */
+  document.documentElement.dataset.theme =
+    (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+</script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wordmark">HELM<span>.</span></div>
+  <div class="topright">
+    <div class="synced" id="sync"><span class="dot"></span><span id="syncedAt">reading…</span></div>
+    <button class="themebtn" id="themeBtn" aria-label="Switch theme" title="Switch theme">☀</button>
+    <div class="whoami" role="group" aria-label="Who is making this entry">
+      <button id="asTeuku" aria-pressed="true">TEUKU</button>
+      <button id="asGunawan" aria-pressed="false">GUNAWAN</button>
+    </div>
+  </div>
+</div>
+
+<section class="brief">
+  <div class="eyebrow" id="briefDate">Watch brief</div>
+  <h1 id="briefLine">Reading the record…</h1>
+  <div class="briefbtns" id="briefBtns"></div>
+  <div class="sendbox" id="sendBox" hidden>
+    <textarea id="sendText" readonly></textarea>
+    <div class="sendnote">Copied if the browser allowed it — otherwise tap the box and copy.</div>
+  </div>
+</section>
+
+<nav class="tabs" role="tablist" id="tabs"></nav>
+
+<main>
+  <div id="chipSlot"></div>
+  <div id="formSlot"></div>
+  <div id="listSlot"></div>
+  <p class="foot">One shared record. Both of you can record and close anything — the name toggle only stamps
+  who made each entry. It re-reads every 20 seconds so you aren't overwriting each other. Access is controlled
+  by Cloudflare Access on the two allowed emails, not by this page. Take a full backup monthly.</p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script id="seedData" type="application/json">{"v":3,"rev":0,"config":{"itemCap":1000000,"monthCap":15000000},"decisions":[],"money":[],"schedule":[{"id":"h0018","what":"Meeting with Gerardo","when":"2026-08-03T09:00","where":"","side":"Sergio","brief":"","ts":1785622500000},{"id":"h0057","what":"Call with Sergio","when":"2026-08-13T09:00","where":"","side":"Sergio","brief":"","ts":1786580940000},{"id":"h0095","what":"asasasa","when":"2026-08-13T09:00","where":"","side":"Sergio","brief":"","ts":1786805100000},{"id":"h0069","what":"Call with Sergio","when":"2026-08-14T09:00","where":"","side":"Sergio","brief":"","ts":1786665180000},{"id":"h0094","what":"meeting with barber","when":"2026-08-15T09:00","where":"","side":"Sergio","brief":"","ts":1786803180000},{"id":"h0096","what":"njsansjans","when":"2026-08-15T09:00","where":"","side":"Sergio","brief":"","ts":1786805100000},{"id":"h0014","what":"Sergio will return to London from Italy on 18 August.","when":"2026-08-18T06:31","where":"","side":"Sergio","brief":"","ts":1785537120000}],"deadlines":[{"id":"h0104","what":"[16:58, 17/08/2026] Teuku CE: Send whatsapp and emails the 66 [17:02, 17/08/2026] Teuku CE: change the campaign [17:12, 17/08/2026] Teuku CE: make a ppt for fleet","due":"2026-08-17","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786993680000},{"id":"h0102","what":"sediain 50 camera buat fleet di Indo 1. explain 2. how 3. interested 4. Fees 5. schedule the meeting","due":"2026-08-17","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786993620000},{"id":"h0103","what":"Tuesday, approach Fleets","due":"2026-08-17","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786993620000},{"id":"h0100","what":"Email bisnis-bisnis di Dubai, sebanyak banyaknya","due":"2026-08-17","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786993560000},{"id":"h0101","what":"Speak with Ozzy about the Etienne and Figma","due":"2026-08-17","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786993560000},{"id":"h0099","what":"On Monday, change the **LinkedIn job location** to target **Indonesia and Asia**.","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786810620000},{"id":"h0098","what":"give name to the big screen","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786808880000},{"id":"h0097","what":"Double check linkedin Payments","due":"2026-08-17","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786808040000},{"id":"h0091","what":"**Update LinkedIn job locations:** 1. Mexico City 2. Lisbon 3. Copenhagen 4. Los Angeles → New York 5. Prague → Rio de Janeiro **Update the job language on LinkedIn:** 1. Mexico City, Lisbon, Rio de Janeiro → Portuguese 2. Copenhagen → Spanish 3. New York → English","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786790940000,"closedAt":1786965540000,"closedBy":"Teuku"},{"id":"h0092","what":"Find businesses in Saudi Arabia and Thailand.","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790940000},{"id":"h0089","what":"Ask Matheus about Gregory schedule","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790700000},{"id":"h0090","what":"Change job LinkedIn to easy apply","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786790700000,"closedAt":1786965540000,"closedBy":"Teuku"},{"id":"h0086","what":"Follow up switch camera from dwi and matheus to new drivers in Bali and Sau Paulo","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790580000},{"id":"h0087","what":"what type of businesses we can target, and target potentially arabic and thailand","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790580000},{"id":"h0088","what":"Follow up switch camera to Dwi and Matheus","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790580000},{"id":"h0084","what":"Troubleshoot the problem Maite with the same method Bella","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786790520000,"closedAt":1786804080000,"closedBy":"Teuku"},{"id":"h0085","what":"Tell Matheus and Gerardo to revision the language, and then follow up them","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790520000},{"id":"h0080","what":"ask chat gpt to send a message to - not schedule anymore - Activate GPS location","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790460000},{"id":"h0081","what":"Add column for baber to track how many cuts they do","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790460000},{"id":"h0082","what":"Social media counter tooltip: Show comparison to day before (-10, +40)","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790460000},{"id":"h0083","what":"Drivers when they go live, show their last live location, then update from real GPS. Don't show stream title.","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790460000},{"id":"h0079","what":"scheduling with Ozzy to make changes in the website together with Sergio","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790400000},{"id":"h0078","what":"Put a new account on restream","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790340000},{"id":"h0076","what":"Follow up with Dwi regarding Sanggar Bali.","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790280000},{"id":"h0077","what":"Find artisan contacts in Bali or other locations.","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790280000},{"id":"h0075","what":"Find business contacts","due":"2026-08-15","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786790160000},{"id":"h0074","what":"hubungi perusahaan kargo (logistik)","due":"2026-08-14","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786724100000},{"id":"h0073","what":"cek email Sergio","due":"2026-08-14","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786724040000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h0072","what":"update min livestream from 5 hours to 10 hours","due":"2026-08-14","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786723860000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h0070","what":"send whatsapp to join us people on aqua","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786665300000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h0071","what":"Mexico City Los Angeles Coppenhagen Lisbon Prague","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786665300000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h0065","what":"Make a script that can be used by the coaches To train and to have the first meeting with the interns","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786665120000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h0066","what":"Ettienne jumps on board","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786665120000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h0067","what":"opsi taruh go pro di helm buat driver indo","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786665120000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h0068","what":"Box Bella needs to be sent","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786665120000},{"id":"h0064","what":"50 Channels on youtube, Facebook Twitch Kick Tiktok only 1 channel","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786665060000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h0063","what":"1. Start to stream it from tiktok ig etc using OBS for socmed fb, linkedin, youtube, tiktok, Kick, Twitch, vaughn live 2. Research about socmed that does livestream that can be used for the campaign","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786665000000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h0061","what":"Riset Bangkok","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786664880000},{"id":"h0062","what":"Naikin kuantitas pelamar linkedin","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786664880000,"closedAt":1786749600000,"closedBy":"Teuku"},{"id":"h0058","what":"5 mins is the max of break time for streaming","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786581000000,"closedAt":1786749540000,"closedBy":"Teuku"},{"id":"h0059","what":"24/7 camera meeting with Eddy","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786581000000,"closedAt":1786749600000,"closedBy":"Teuku"},{"id":"h0060","what":"Figma Ready","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":false,"ts":1786581000000},{"id":"h0056","what":"say to Linkedin guy that the money is there","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786580880000,"closedAt":1786749540000,"closedBy":"Teuku"},{"id":"h0053","what":"Night time livestreaming are not allowed anymore","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786580820000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h0054","what":"Official announcement to the driver As you have been informed by the coaches, we will suspend night shifts","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786580820000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h0055","what":"Ask amy to send the money","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786580820000,"closedAt":1786749540000,"closedBy":"Teuku"},{"id":"h0052","what":"1:30 UK Time gidpon-zefjaD-vidja7","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786580760000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h0051","what":"Keep - Istanbul - Berlin - UAE - London","due":"2026-08-13","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786580700000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h0050","what":"Have another barber to set up Etienne","due":"2026-08-12","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786548000000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h0049","what":"2 different meeting for dwi 1. Coach SPV Training 2. Sales","due":"2026-08-12","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786543980000,"closedAt":1786748100000,"closedBy":"Teuku"},{"id":"h0048","what":"America - Mateus Eurpoe - Hiring Indonesia - Dwi","due":"2026-08-12","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786542660000,"closedAt":1786748100000,"closedBy":"Teuku"},{"id":"h0047","what":"Power points for coach supervisors job desc","due":"2026-08-12","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786542540000,"closedAt":1786748100000,"closedBy":"Teuku"},{"id":"h0046","what":"Coach Supervisor Duty 1. Supervise Weekly Montlhy Tracker, put a mark for the stream 2. Make sure quality is always there, not blurry, not lagging, no unproffessional, the BRB thing 3. Make sure they are livestreaming as many hours as possible, increase the number of hour 4. Create private contact, relations with drivers, the driver needs to trust him, emotion, empathy (Father figure) --> QC thingy, organize events, create something that could bring the comunity together","due":"2026-08-12","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786542180000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h0045","what":"Brief meeting with ozzy - LIvestreaming in Tiktok & Youtube for a while and then if they want to continue watch, go to the app - Fleet","due":"2026-08-12","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786540320000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h0044","what":"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check 5. Linkedin 6. Emails and Info 7. Join Us 8. BNB 9. Contact Agencies 10. Contact Businesses","due":"2026-08-10","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786392300000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h0043","what":"Advertise single drivers","due":"2026-08-10","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786370220000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h0042","what":"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check","due":"2026-08-10","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786366680000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h0041","what":"Double-check all emails.","due":"2026-08-07","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786136400000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h0040","what":"* Revise the guidelines for all training sessions and related activities. * Review and revise the contract. * Update the training presentation (PPT).","due":"2026-08-07","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786136280000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h0039","what":"Open the job advertisement to additional coaches in one week.","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786053660000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h0038","what":"1) Speak confidentially with Mateus. 2) Ensure the required 20 hours are allocated proportionally based on the hours spent livestreaming. 3) Apply prorated reimbursement for internet data as well. 4) Revise the contract.","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786050060000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h0036","what":"Speak with Mateus discreetly.","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786049100000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h0037","what":"Dwi speak to these guys You havent been livestreaming etc, this money havent been used, data pakai yang kemarin aja.","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786049100000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h0035","what":"1) The inquiry camera needs to be fixed. 2) The cameras need to be cleaned.","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786037580000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0034","what":"Break time needs to be limited","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786030920000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0029","what":"arrange a meeting with the drivers","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0030","what":"Find a dinner in Jakarta","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0031","what":"One event in jkt And One event in Bali","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0032","what":"Event in Brazil","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0033","what":"New york San Franciso Miami London Barcelona","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0028","what":"Working hour rate is 1.17 Extra hours will be paid 1.25","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1786028400000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0026","what":"Revise the presentation materials more explaining about the app and the website itself","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785996600000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0027","what":"Arrange a meeting with Gerardo Sergio and Me","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785996600000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h0024","what":"Followers 1. Instagram 2. Tiktok 3. Facebok 4. Linkedin","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785967200000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0025","what":"Internship Advertising - People are learning - Provide Training - Provide Equipments - 70% Donations - Exposure and Retentions - Operate as a drivers and as explorers --> Audio Inactive","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785967200000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0023","what":"Two explorers Campaign 1. For Ozzy 2. For Linkedin --> Post stuff and put job advert there Process the remaining of the go pro","due":"2026-08-06","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785967140000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0022","what":"Denpasar is no longer available.","due":"2026-08-04","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785790680000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0021","what":"Complete the customized one-on-one booking setup.","due":"2026-08-04","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785790020000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0020","what":"There should be someone responsible for managing the social media accounts.","due":"2026-08-02","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785630600000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0019","what":"Tell the Italian team member to start with just one role, either Driver or Explorer.","due":"2026-08-02","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785627120000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h0017","what":"Call Ferry Cholis and Kresna.","due":"2026-08-02","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785620400000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h0016","what":"Speak with Mateus","due":"2026-08-02","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785616800000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h0015","what":"Send a message to Yulfikar reminding him that he needs to complete 20 hours.","due":"2026-08-02","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785616740000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h0013","what":"Advertisements 1. Join Us 2. Driver Recruitment **Business Assignments** * **Amori** → Worldwide * Sanjaya → Worldwide * JOCA → Jakarta","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785537000000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h0012","what":"Whenever there are new explorers, send the information to Ozzy so that he can update the background information.","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785535680000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h0011","what":"Retrieve the GoPro from Yudi and deliver it to another driver in Jakarta.","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785534120000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h0010","what":"Add all of them to the radio playlist.","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785533100000,"closedAt":1786729560000,"closedBy":"Teuku"},{"id":"h0009","what":"Prepare a playlist with three songs from each music genre.","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785531360000,"closedAt":1786729560000,"closedBy":"Teuku"},{"id":"h0008","what":"Repost the job advertisement for the following locations: * Bali * Rio de Janeiro * São Paulo","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785531120000,"closedAt":1786729560000,"closedBy":"Teuku"},{"id":"h0007","what":"Prepare a draft email for the Costa Rica business in collaboration with Sergio.","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785531060000,"closedAt":1786729560000,"closedBy":"Gunawan"},{"id":"h0006","what":"Tell Gerardo to have a meeting with the costa rica ocmpany (Tiky)","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785528720000,"closedAt":1786723860000,"closedBy":"Teuku"},{"id":"h0004","what":"Revise the intro video not long of talking and revise the whole intro video format","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785526320000,"closedAt":1786722480000,"closedBy":"Teuku"},{"id":"h0005","what":"Organize a meeting with Gerardo and Mateus to teach Mateus how to conduct the creation of 3 items","due":"2026-08-01","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785526320000,"closedAt":1786722480000,"closedBy":"Teuku"},{"id":"h0003","what":"check cheihckcjkachakch k","due":"2026-07-31","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785522420000,"closedAt":1785525840000,"closedBy":"Teuku"},{"id":"h0002","what":"asasa","due":"2026-07-31","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785521820000,"closedAt":1785525840000,"closedBy":"Gunawan"},{"id":"h0001","what":"sasas","due":"2026-07-31","owner":"Teuku","from":"Sergio","side":"Sergio","done":true,"ts":1785521700000,"closedAt":1785522420000,"closedBy":"Teuku"}],"log":[{"ts":1786993680000,"who":"Gunawan","what":"Tracking \"[16:58, 17/08/2026] Teuku CE: Send whatsapp and emails the 66 [17:02, 17/08/2026] Teuku CE: change the campaign [17:12, 17/08/2026] Teuku CE: make a ppt for fleet\" — due 2026-08-17"},{"ts":1786993620000,"who":"Gunawan","what":"Tracking \"Tuesday, approach Fleets\" — due 2026-08-17"},{"ts":1786993620000,"who":"Gunawan","what":"Tracking \"sediain 50 camera buat fleet di Indo 1. explain 2. how 3. interested 4. Fees 5. schedule the meeting\" — due 2026-08-17"},{"ts":1786993560000,"who":"Gunawan","what":"Tracking \"Speak with Ozzy about the Etienne and Figma\" — due 2026-08-17"},{"ts":1786993560000,"who":"Gunawan","what":"Tracking \"Email bisnis-bisnis di Dubai, sebanyak banyaknya\" — due 2026-08-17"},{"ts":1786965540000,"who":"Teuku","what":"Closed \"Change job LinkedIn to easy apply\""},{"ts":1786965540000,"who":"Teuku","what":"Closed \"**Update LinkedIn job locations:** 1. Mexico City 2. Lisbon 3. Copenhagen 4. Los Angeles → New York 5. Prague → Rio de Janeiro **Update the job language on LinkedIn:** 1. Mexico City, Lisbon, Rio de Janeiro → Portuguese 2. Copenhagen → Spanish 3. New York → English\""},{"ts":1786810620000,"who":"Gunawan","what":"Tracking \"On Monday, change the **LinkedIn job location** to target **Indonesia and Asia**.\" — due 2026-08-15"},{"ts":1786808880000,"who":"Gunawan","what":"Tracking \"give name to the big screen\" — due 2026-08-15"},{"ts":1786808040000,"who":"Gunawan","what":"Tracking \"Double check linkedin Payments\" — due 2026-08-17"},{"ts":1786805100000,"who":"Gunawan","what":"Booked \"njsansjans\" for 2026-08-15"},{"ts":1786805100000,"who":"Gunawan","what":"Booked \"asasasa\" for 2026-08-13"},{"ts":1786804080000,"who":"Teuku","what":"Closed \"Troubleshoot the problem Maite with the same method Bella\""},{"ts":1786803180000,"who":"Gunawan","what":"Booked \"meeting with barber\" for 2026-08-15"},{"ts":1786803120000,"who":"Gunawan","what":"Removed \"meeting with barber\" from the diary"},{"ts":1786795020000,"who":"Gunawan","what":"Booked \"meeting with barber\" for 2026-08-15"},{"ts":1786790940000,"who":"Gunawan","what":"Tracking \"Find businesses in Saudi Arabia and Thailand.\" — due 2026-08-15"},{"ts":1786790940000,"who":"Gunawan","what":"Tracking \"**Update LinkedIn job locations:** 1. Mexico City 2. Lisbon 3. Copenhagen 4. Los Angeles → New York 5. Prague → Rio de Janeiro **Update the job language on LinkedIn:** 1. Mexico City, Lisbon, Rio de Janeiro → Portuguese 2. Copenhagen → Spanish 3. New York → English\" — due 2026-08-15"},{"ts":1786790700000,"who":"Gunawan","what":"Tracking \"Change job LinkedIn to easy apply\" — due 2026-08-15"},{"ts":1786790700000,"who":"Gunawan","what":"Tracking \"Ask Matheus about Gregory schedule\" — due 2026-08-15"},{"ts":1786790580000,"who":"Gunawan","what":"Tracking \"Follow up switch camera to Dwi and Matheus\" — due 2026-08-15"},{"ts":1786790580000,"who":"Gunawan","what":"Tracking \"what type of businesses we can target, and target potentially arabic and thailand\" — due 2026-08-15"},{"ts":1786790580000,"who":"Gunawan","what":"Tracking \"Follow up switch camera from dwi and matheus to new drivers in Bali and Sau Paulo\" — due 2026-08-15"},{"ts":1786790520000,"who":"Gunawan","what":"Tracking \"Tell Matheus and Gerardo to revision the language, and then follow up them\" — due 2026-08-15"},{"ts":1786790520000,"who":"Gunawan","what":"Tracking \"Troubleshoot the problem Maite with the same method Bella\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"Drivers when they go live, show their last live location, then update from real GPS. Don't show stream title.\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"Social media counter tooltip: Show comparison to day before (-10, +40)\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"Add column for baber to track how many cuts they do\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"ask chat gpt to send a message to - not schedule anymore - Activate GPS location\" — due 2026-08-15"},{"ts":1786790400000,"who":"Gunawan","what":"Tracking \"scheduling with Ozzy to make changes in the website together with Sergio\" — due 2026-08-15"},{"ts":1786790340000,"who":"Gunawan","what":"Tracking \"Put a new account on restream\" — due 2026-08-15"},{"ts":1786790280000,"who":"Gunawan","what":"Tracking \"Find artisan contacts in Bali or other locations.\" — due 2026-08-15"},{"ts":1786790280000,"who":"Gunawan","what":"Tracking \"Follow up with Dwi regarding Sanggar Bali.\" — due 2026-08-15"},{"ts":1786790160000,"who":"Gunawan","what":"Tracking \"Find business contacts\" — due 2026-08-15"},{"ts":1786749660000,"who":"Teuku","what":"Closed \"cek email Sergio\""},{"ts":1786749660000,"who":"Teuku","what":"Closed \"send whatsapp to join us people on aqua\""},{"ts":1786749660000,"who":"Teuku","what":"Closed \"Ettienne jumps on board\""},{"ts":1786749660000,"who":"Teuku","what":"Closed \"opsi taruh go pro di helm buat driver indo\""},{"ts":1786749600000,"who":"Teuku","what":"Closed \"24/7 camera meeting with Eddy\""},{"ts":1786749600000,"who":"Teuku","what":"Closed \"Naikin kuantitas pelamar linkedin\""},{"ts":1786749540000,"who":"Teuku","what":"Closed \"5 mins is the max of break time for streaming\""},{"ts":1786749540000,"who":"Teuku","what":"Closed \"say to Linkedin guy that the money is there\""},{"ts":1786749540000,"who":"Teuku","what":"Closed \"Ask amy to send the money\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Official announcement to the driver As you have been informed by the coaches, we will suspend night shifts\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Night time livestreaming are not allowed anymore\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"1:30 UK Time gidpon-zefjaD-vidja7\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Keep - Istanbul - Berlin - UAE - London\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Have another barber to set up Etienne\""},{"ts":1786748100000,"who":"Teuku","what":"Closed \"2 different meeting for dwi 1. Coach SPV Training 2. Sales\""},{"ts":1786748100000,"who":"Teuku","what":"Closed \"America - Mateus Eurpoe - Hiring Indonesia - Dwi\""},{"ts":1786748100000,"who":"Teuku","what":"Closed \"Power points for coach supervisors job desc\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Coach Supervisor Duty 1. Supervise Weekly Montlhy Tracker, put a mark for the stream 2. Make sure quality is always there, not blurry, not lagging, no unproffessional, the BRB thing 3. Make sure they are livestreaming as many hours as possible, increase the number of hour 4. Create private contact, relations with drivers, the driver needs to trust him, emotion, empathy (Father figure) --> QC thingy, organize events, create something that could bring the comunity together\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Brief meeting with ozzy - LIvestreaming in Tiktok & Youtube for a while and then if they want to continue watch, go to the app - Fleet\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check 5. Linkedin 6. Emails and Info 7. Join Us 8. BNB 9. Contact Agencies 10. Contact Businesses\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Advertise single drivers\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Double-check all emails.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"* Revise the guidelines for all training sessions and related activities. * Review and revise the contract. * Update the training presentation (PPT).\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"Open the job advertisement to additional coaches in one week.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"1) Speak confidentially with Mateus. 2) Ensure the required 20 hours are allocated proportionally based on the hours spent livestreaming. 3) Apply prorated reimbursement for internet data as well. 4) Revise the contract.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"Dwi speak to these guys You havent been livestreaming etc, this money havent been used, data pakai yang kemarin aja.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"Speak with Mateus discreetly.\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"1) The inquiry camera needs to be fixed. 2) The cameras need to be cleaned.\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Break time needs to be limited\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"New york San Franciso Miami London Barcelona\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Event in Brazil\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"One event in jkt And One event in Bali\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Find a dinner in Jakarta\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"arrange a meeting with the drivers\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Working hour rate is 1.17 Extra hours will be paid 1.25\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Arrange a meeting with Gerardo Sergio and Me\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Revise the presentation materials more explaining about the app and the website itself\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Internship Advertising - People are learning - Provide Training - Provide Equipments - 70% Donations - Exposure and Retentions - Operate as a drivers and as explorers --> Audio Inactive\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Followers 1. Instagram 2. Tiktok 3. Facebok 4. Linkedin\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Two explorers Campaign 1. For Ozzy 2. For Linkedin --> Post stuff and put job advert there Process the remaining of the go pro\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Denpasar is no longer available.\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Complete the customized one-on-one booking setup.\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"There should be someone responsible for managing the social media accounts.\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Tell the Italian team member to start with just one role, either Driver or Explorer.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Call Ferry Cholis and Kresna.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Speak with Mateus\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Send a message to Yulfikar reminding him that he needs to complete 20 hours.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Advertisements 1. Join Us 2. Driver Recruitment **Business Assignments** * **Amori** → Worldwide * Sanjaya → Worldwide * JOCA → Jakarta\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Whenever there are new explorers, send the information to Ozzy so that he can update the background information.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Retrieve the GoPro from Yudi and deliver it to another driver in Jakarta.\""},{"ts":1786729560000,"who":"Teuku","what":"Closed \"Add all of them to the radio playlist.\""},{"ts":1786729560000,"who":"Teuku","what":"Closed \"Prepare a playlist with three songs from each music genre.\""},{"ts":1786729560000,"who":"Teuku","what":"Closed \"Repost the job advertisement for the following locations: * Bali * Rio de Janeiro * São Paulo\""},{"ts":1786729560000,"who":"Gunawan","what":"Closed \"Prepare a draft email for the Costa Rica business in collaboration with Sergio.\""},{"ts":1786724100000,"who":"Gunawan","what":"Tracking \"hubungi perusahaan kargo (logistik)\" — due 2026-08-14"},{"ts":1786724040000,"who":"Gunawan","what":"Tracking \"cek email Sergio\" — due 2026-08-14"},{"ts":1786723920000,"who":"Teuku","what":"Closed \"1. Start to stream it from tiktok ig etc using OBS for socmed fb, linkedin, youtube, tiktok, Kick, Twitch, vaughn live 2. Research about socmed that does livestream that can be used for the campaign\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"50 Channels on youtube, Facebook Twitch Kick Tiktok only 1 channel\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"Make a script that can be used by the coaches To train and to have the first meeting with the interns\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"Mexico City Los Angeles Coppenhagen Lisbon Prague\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"update min livestream from 5 hours to 10 hours\""},{"ts":1786723860000,"who":"Teuku","what":"Closed \"Tell Gerardo to have a meeting with the costa rica ocmpany (Tiky)\""},{"ts":1786723860000,"who":"Gunawan","what":"Tracking \"update min livestream from 5 hours to 10 hours\" — due 2026-08-14"},{"ts":1786722480000,"who":"Teuku","what":"Closed \"Organize a meeting with Gerardo and Mateus to teach Mateus how to conduct the creation of 3 items\""},{"ts":1786722480000,"who":"Teuku","what":"Closed \"Revise the intro video not long of talking and revise the whole intro video format\""},{"ts":1786665300000,"who":"Gunawan","what":"Tracking \"Mexico City Los Angeles Coppenhagen Lisbon Prague\" — due 2026-08-13"},{"ts":1786665300000,"who":"Gunawan","what":"Tracking \"send whatsapp to join us people on aqua\" — due 2026-08-13"},{"ts":1786665180000,"who":"Gunawan","what":"Booked \"Call with Sergio\" for 2026-08-14"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"Box Bella needs to be sent\" — due 2026-08-13"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"opsi taruh go pro di helm buat driver indo\" — due 2026-08-13"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"Ettienne jumps on board\" — due 2026-08-13"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"Make a script that can be used by the coaches To train and to have the first meeting with the interns\" — due 2026-08-13"},{"ts":1786665060000,"who":"Gunawan","what":"Tracking \"50 Channels on youtube, Facebook Twitch Kick Tiktok only 1 channel\" — due 2026-08-13"},{"ts":1786665000000,"who":"Gunawan","what":"Tracking \"1. Start to stream it from tiktok ig etc using OBS for socmed fb, linkedin, youtube, tiktok, Kick, Twitch, vaughn live 2. Research about socmed that does livestream that can be used for the campaign\" — due 2026-08-13"},{"ts":1786664880000,"who":"Gunawan","what":"Tracking \"Naikin kuantitas pelamar linkedin\" — due 2026-08-13"},{"ts":1786664880000,"who":"Gunawan","what":"Tracking \"Riset Bangkok\" — due 2026-08-13"},{"ts":1786581000000,"who":"Gunawan","what":"Tracking \"Figma Ready\" — due 2026-08-13"},{"ts":1786581000000,"who":"Gunawan","what":"Tracking \"24/7 camera meeting with Eddy\" — due 2026-08-13"},{"ts":1786581000000,"who":"Gunawan","what":"Tracking \"5 mins is the max of break time for streaming\" — due 2026-08-13"},{"ts":1786580940000,"who":"Gunawan","what":"Booked \"Call with Sergio\" for 2026-08-13"},{"ts":1786580880000,"who":"Gunawan","what":"Tracking \"say to Linkedin guy that the money is there\" — due 2026-08-13"},{"ts":1786580820000,"who":"Gunawan","what":"Tracking \"Ask amy to send the money\" — due 2026-08-13"},{"ts":1786580820000,"who":"Gunawan","what":"Tracking \"Official announcement to the driver As you have been informed by the coaches, we will suspend night shifts\" — due 2026-08-13"},{"ts":1786580820000,"who":"Gunawan","what":"Tracking \"Night time livestreaming are not allowed anymore\" — due 2026-08-13"},{"ts":1786580760000,"who":"Gunawan","what":"Tracking \"1:30 UK Time gidpon-zefjaD-vidja7\" — due 2026-08-13"},{"ts":1786580700000,"who":"Gunawan","what":"Tracking \"Keep - Istanbul - Berlin - UAE - London\" — due 2026-08-13"},{"ts":1786548000000,"who":"Gunawan","what":"Tracking \"Have another barber to set up Etienne\" — due 2026-08-12"},{"ts":1786543980000,"who":"Gunawan","what":"Tracking \"2 different meeting for dwi 1. Coach SPV Training 2. Sales\" — due 2026-08-12"},{"ts":1786542660000,"who":"Gunawan","what":"Tracking \"America - Mateus Eurpoe - Hiring Indonesia - Dwi\" — due 2026-08-12"},{"ts":1786542540000,"who":"Gunawan","what":"Tracking \"Power points for coach supervisors job desc\" — due 2026-08-12"},{"ts":1786542180000,"who":"Gunawan","what":"Tracking \"Coach Supervisor Duty 1. Supervise Weekly Montlhy Tracker, put a mark for the stream 2. Make sure quality is always there, not blurry, not lagging, no unproffessional, the BRB thing 3. Make sure they are livestreaming as many hours as possible, increase the number of hour 4. Create private contact, relations with drivers, the driver needs to trust him, emotion, empathy (Father figure) --> QC thingy, organize events, create something that could bring the comunity together\" — due 2026-08-12"},{"ts":1786540320000,"who":"Gunawan","what":"Tracking \"Brief meeting with ozzy - LIvestreaming in Tiktok & Youtube for a while and then if they want to continue watch, go to the app - Fleet\" — due 2026-08-12"},{"ts":1786392300000,"who":"Gunawan","what":"Tracking \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check 5. Linkedin 6. Emails and Info 7. Join Us 8. BNB 9. Contact Agencies 10. Contact Businesses\" — due 2026-08-10"},{"ts":1786370220000,"who":"Gunawan","what":"Tracking \"Advertise single drivers\" — due 2026-08-10"},{"ts":1786366680000,"who":"Gunawan","what":"Tracking \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check\" — due 2026-08-10"},{"ts":1786136400000,"who":"Gunawan","what":"Tracking \"Double-check all emails.\" — due 2026-08-07"},{"ts":1786136280000,"who":"Gunawan","what":"Tracking \"* Revise the guidelines for all training sessions and related activities. * Review and revise the contract. * Update the training presentation (PPT).\" — due 2026-08-07"},{"ts":1786053660000,"who":"Gunawan","what":"Tracking \"Open the job advertisement to additional coaches in one week.\" — due 2026-08-06"},{"ts":1786050060000,"who":"Gunawan","what":"Tracking \"1) Speak confidentially with Mateus. 2) Ensure the required 20 hours are allocated proportionally based on the hours spent livestreaming. 3) Apply prorated reimbursement for internet data as well. 4) Revise the contract.\" — due 2026-08-06"},{"ts":1786049100000,"who":"Gunawan","what":"Tracking \"Dwi speak to these guys You havent been livestreaming etc, this money havent been used, data pakai yang kemarin aja.\" — due 2026-08-06"},{"ts":1786049100000,"who":"Gunawan","what":"Tracking \"Speak with Mateus discreetly.\" — due 2026-08-06"},{"ts":1786037580000,"who":"Gunawan","what":"Tracking \"1) The inquiry camera needs to be fixed. 2) The cameras need to be cleaned.\" — due 2026-08-06"},{"ts":1786030920000,"who":"Gunawan","what":"Tracking \"Break time needs to be limited\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"New york San Franciso Miami London Barcelona\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"Event in Brazil\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"One event in jkt And One event in Bali\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"Find a dinner in Jakarta\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"arrange a meeting with the drivers\" — due 2026-08-06"},{"ts":1786028400000,"who":"Gunawan","what":"Tracking \"Working hour rate is 1.17 Extra hours will be paid 1.25\" — due 2026-08-06"},{"ts":1785996600000,"who":"Gunawan","what":"Tracking \"Arrange a meeting with Gerardo Sergio and Me\" — due 2026-08-06"},{"ts":1785996600000,"who":"Gunawan","what":"Tracking \"Revise the presentation materials more explaining about the app and the website itself\" — due 2026-08-06"},{"ts":1785967200000,"who":"Gunawan","what":"Tracking \"Internship Advertising - People are learning - Provide Training - Provide Equipments - 70% Donations - Exposure and Retentions - Operate as a drivers and as explorers --> Audio Inactive\" — due 2026-08-06"},{"ts":1785967200000,"who":"Gunawan","what":"Tracking \"Followers 1. Instagram 2. Tiktok 3. Facebok 4. Linkedin\" — due 2026-08-06"},{"ts":1785967140000,"who":"Gunawan","what":"Tracking \"Two explorers Campaign 1. For Ozzy 2. For Linkedin --> Post stuff and put job advert there Process the remaining of the go pro\" — due 2026-08-06"},{"ts":1785790680000,"who":"Gunawan","what":"Tracking \"Denpasar is no longer available.\" — due 2026-08-04"},{"ts":1785790020000,"who":"Gunawan","what":"Tracking \"Complete the customized one-on-one booking setup.\" — due 2026-08-04"},{"ts":1785630600000,"who":"Gunawan","what":"Tracking \"There should be someone responsible for managing the social media accounts.\" — due 2026-08-02"},{"ts":1785627120000,"who":"Gunawan","what":"Tracking \"Tell the Italian team member to start with just one role, either Driver or Explorer.\" — due 2026-08-02"},{"ts":1785622500000,"who":"Gunawan","what":"Booked \"Meeting with Gerardo\" for 2026-08-03"},{"ts":1785620400000,"who":"Gunawan","what":"Tracking \"Call Ferry Cholis and Kresna.\" — due 2026-08-02"},{"ts":1785616800000,"who":"Gunawan","what":"Tracking \"Speak with Mateus\" — due 2026-08-02"},{"ts":1785616740000,"who":"Gunawan","what":"Tracking \"Send a message to Yulfikar reminding him that he needs to complete 20 hours.\" — due 2026-08-02"},{"ts":1785537120000,"who":"Gunawan","what":"Booked \"Sergio will return to London from Italy on 18 August.\" for 2026-08-18"},{"ts":1785537000000,"who":"Gunawan","what":"Tracking \"Advertisements 1. Join Us 2. Driver Recruitment **Business Assignments** * **Amori** → Worldwide * Sanjaya → Worldwide * JOCA → Jakarta\" — due 2026-08-01"},{"ts":1785535680000,"who":"Gunawan","what":"Tracking \"Whenever there are new explorers, send the information to Ozzy so that he can update the background information.\" — due 2026-08-01"},{"ts":1785534120000,"who":"Gunawan","what":"Tracking \"Retrieve the GoPro from Yudi and deliver it to another driver in Jakarta.\" — due 2026-08-01"},{"ts":1785533100000,"who":"Gunawan","what":"Tracking \"Add all of them to the radio playlist.\" — due 2026-08-01"},{"ts":1785531360000,"who":"Gunawan","what":"Tracking \"Prepare a playlist with three songs from each music genre.\" — due 2026-08-01"},{"ts":1785531120000,"who":"Gunawan","what":"Tracking \"Repost the job advertisement for the following locations: * Bali * Rio de Janeiro * São Paulo\" — due 2026-08-01"},{"ts":1785531060000,"who":"Gunawan","what":"Tracking \"Prepare a draft email for the Costa Rica business in collaboration with Sergio.\" — due 2026-08-01"},{"ts":1785528720000,"who":"Gunawan","what":"Tracking \"Tell Gerardo to have a meeting with the costa rica ocmpany (Tiky)\" — due 2026-08-01"},{"ts":1785526320000,"who":"Gunawan","what":"Tracking \"Organize a meeting with Gerardo and Mateus to teach Mateus how to conduct the creation of 3 items\" — due 2026-08-01"},{"ts":1785526320000,"who":"Gunawan","what":"Tracking \"Revise the intro video not long of talking and revise the whole intro video format\" — due 2026-08-01"},{"ts":1785525840000,"who":"Gunawan","what":"Closed \"asasa\""},{"ts":1785525840000,"who":"Teuku","what":"Closed \"check cheihckcjkachakch k\""},{"ts":1785522420000,"who":"Teuku","what":"Closed \"sasas\""},{"ts":1785522420000,"who":"Gunawan","what":"Tracking \"check cheihckcjkachakch k\" — due 2026-07-31"},{"ts":1785521820000,"who":"Gunawan","what":"Tracking \"asasa\" — due 2026-07-31"},{"ts":1785521700000,"who":"Gunawan","what":"Tracking \"sasas\" — due 2026-07-31"}]}</script>
+
+<script>
+/* =========================================================
+   Helm
+   Gunawan records. Teuku closes.
+   Writes are optimistic: the screen never waits on storage.
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   Storage adapter.
+   In the Claude preview: Store.
+   Deployed on Cloudflare: /api/* against the Durable Object,
+   with per-device settings kept local so they never sync.
+   The rest of the app never knows the difference.
+   --------------------------------------------------------- */
+const PREVIEW = typeof window.storage !== 'undefined' && window.storage;
+const Store = PREVIEW ? window.storage : {
+  async get(key, shared){
+    if(!shared){
+      const v = localStorage.getItem(key);
+      if(v === null) throw new Error('missing');
+      return {key, value:v, shared};
+    }
+    const r = await fetch('/api/' + encodeURIComponent(key), {cache:'no-store'});
+    if(r.status === 404) return null;
+    if(!r.ok) throw new Error('GET ' + r.status);
+    return {key, value: await r.text(), shared};
+  },
+  async set(key, value, shared){
+    if(!shared){ localStorage.setItem(key, value); return {key, value, shared}; }
+    const r = await fetch('/api/' + encodeURIComponent(key), {
+      method:'PUT', headers:{'content-type':'application/json'}, body:value});
+    if(!r.ok) throw new Error('PUT ' + r.status);
+    return {key, value, shared};
+  }
+};
+
+const SIDES  = ['Sergio','Globy','Property','Personal'];
+const PEOPLE = ['Teuku','Gunawan'];
+const KEY = 'helm:record:v3', KEY_ME = 'helm:whoami', KEY_THEME = 'helm:theme';
+const LOG_CAP = 600;          // hard ceiling on the stored log
+const PAGE    = 40;           // log rows painted at a time
+
+let me = 'Teuku', tab = 'deadlines', side = 'All';
+let R = null;
+let TODAY = '';               // recomputed once per paint, not once per row
+let logShown = PAGE;
+let showClosed = false;
+let calMonth = null;   // 'YYYY-MM'
+let calSel = null;     // 'YYYY-MM-DD'
+
+/* ---------- dates ---------- */
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const gap = (a,b) => Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00'))/864e5);
+function shiftDays(n){ const d=new Date(); d.setDate(d.getDate()+n); return iso(d); }
+function stamp(t){ const d=new Date(t); return iso(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+function clock(t){ const d=new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function whenWord(d){
+  const g = gap(TODAY,d);
+  return g===0?'today':g===1?'tomorrow':g===-1?'yesterday':g>1?('in '+g+' days'):(Math.abs(g)+' days ago');
+}
+const rp  = n => 'Rp ' + Number(n||0).toLocaleString('id-ID');
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const val = id => (document.getElementById(id)?.value || '').trim();
+
+/* =========================================================
+   1. STORAGE — optimistic, coalesced, never blocking a click
+   ========================================================= */
+let lastRaw = '';        // last payload seen from storage; cheap change detection
+let dirty = false, flushing = false;
+
+function blank(){
+  return { v:2, rev:0, config:{itemCap:1000000, monthCap:15000000},
+           decisions:[], money:[], schedule:[], deadlines:[], log:[] };
+}
+/* ---- history: the 174-entry record, replayed ---- */
+const HISTORY = {"v":2,"rev":1,"config":{"itemCap":1000000,"monthCap":15000000},"decisions":[],"money":[],"schedule":[{"id":"h018","what":"Meeting with Gerardo","when":"2026-08-03T09:00","where":"","side":"Sergio","brief":"","ts":1785622500000},{"id":"h095","what":"asasasa","when":"2026-08-13T09:00","where":"","side":"Sergio","brief":"","ts":1786805100000},{"id":"h069","what":"Call with Sergio","when":"2026-08-14T09:00","where":"","side":"Sergio","brief":"","ts":1786665180000},{"id":"h094","what":"meeting with barber","when":"2026-08-15T09:00","where":"","side":"Sergio","brief":"","ts":1786803180000},{"id":"h096","what":"njsansjans","when":"2026-08-15T09:00","where":"","side":"Sergio","brief":"","ts":1786805100000},{"id":"h014","what":"Sergio will return to London from Italy on 18 August.","when":"2026-08-18T06:31","where":"","side":"Sergio","brief":"","ts":1785537120000}],"deadlines":[{"id":"h104","what":"[16:58, 17/08/2026] Teuku CE: Send whatsapp and emails the 66 [17:02, 17/08/2026] Teuku CE: change the campaign [17:12, 17/08/2026] Teuku CE: make a ppt for fleet","due":"2026-08-17","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786993680000},{"id":"h103","what":"Tuesday, approach Fleets","due":"2026-08-17","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786993620000},{"id":"h102","what":"sediain 50 camera buat fleet di Indo 1. explain 2. how 3. interested 4. Fees 5. schedule the meeting","due":"2026-08-17","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786993620000},{"id":"h101","what":"Speak with Ozzy about the Etienne and Figma","due":"2026-08-17","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786993560000},{"id":"h100","what":"Email bisnis-bisnis di Dubai, sebanyak banyaknya","due":"2026-08-17","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786993560000},{"id":"h099","what":"On Monday, change the **LinkedIn job location** to target **Indonesia and Asia**.","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786810620000},{"id":"h098","what":"give name to the big screen","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786808880000},{"id":"h097","what":"Double check linkedin Payments","due":"2026-08-17","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786808040000},{"id":"h092","what":"Find businesses in Saudi Arabia and Thailand.","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790940000},{"id":"h091","what":"**Update LinkedIn job locations:** 1. Mexico City 2. Lisbon 3. Copenhagen 4. Los Angeles → New York 5. Prague → Rio de Janeiro **Update the job language on LinkedIn:** 1. Mexico City, Lisbon, Rio de Janeiro → Portuguese 2. Copenhagen → Spanish 3. New York → English","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786790940000,"closedAt":1786965540000,"closedBy":"Teuku"},{"id":"h090","what":"Change job LinkedIn to easy apply","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786790700000,"closedAt":1786965540000,"closedBy":"Teuku"},{"id":"h089","what":"Ask Matheus about Gregory schedule","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790700000},{"id":"h088","what":"Follow up switch camera to Dwi and Matheus","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790580000},{"id":"h087","what":"what type of businesses we can target, and target potentially arabic and thailand","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790580000},{"id":"h086","what":"Follow up switch camera from dwi and matheus to new drivers in Bali and Sau Paulo","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790580000},{"id":"h085","what":"Tell Matheus and Gerardo to revision the language, and then follow up them","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790520000},{"id":"h084","what":"Troubleshoot the problem Maite with the same method Bella","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786790520000,"closedAt":1786804080000,"closedBy":"Teuku"},{"id":"h083","what":"Drivers when they go live, show their last live location, then update from real GPS. Don't show stream title.","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790460000},{"id":"h082","what":"Social media counter tooltip: Show comparison to day before (-10, +40)","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790460000},{"id":"h081","what":"Add column for baber to track how many cuts they do","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790460000},{"id":"h080","what":"ask chat gpt to send a message to - not schedule anymore - Activate GPS location","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790460000},{"id":"h079","what":"scheduling with Ozzy to make changes in the website together with Sergio","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790400000},{"id":"h078","what":"Put a new account on restream","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790340000},{"id":"h077","what":"Find artisan contacts in Bali or other locations.","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790280000},{"id":"h076","what":"Follow up with Dwi regarding Sanggar Bali.","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790280000},{"id":"h075","what":"Find business contacts","due":"2026-08-15","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786790160000},{"id":"h074","what":"hubungi perusahaan kargo (logistik)","due":"2026-08-14","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786724100000},{"id":"h073","what":"cek email Sergio","due":"2026-08-14","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786724040000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h072","what":"update min livestream from 5 hours to 10 hours","due":"2026-08-14","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786723860000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h071","what":"Mexico City Los Angeles Coppenhagen Lisbon Prague","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786665300000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h070","what":"send whatsapp to join us people on aqua","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786665300000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h068","what":"Box Bella needs to be sent","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786665120000},{"id":"h067","what":"opsi taruh go pro di helm buat driver indo","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786665120000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h066","what":"Ettienne jumps on board","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786665120000,"closedAt":1786749660000,"closedBy":"Teuku"},{"id":"h065","what":"Make a script that can be used by the coaches To train and to have the first meeting with the interns","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786665120000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h064","what":"50 Channels on youtube, Facebook Twitch Kick Tiktok only 1 channel","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786665060000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h063","what":"1. Start to stream it from tiktok ig etc using OBS for socmed fb, linkedin, youtube, tiktok, Kick, Twitch, vaughn live 2. Research about socmed that does livestream that can be used for the campaign","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786665000000,"closedAt":1786723920000,"closedBy":"Teuku"},{"id":"h062","what":"Naikin kuantitas pelamar linkedin","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786664880000,"closedAt":1786749600000,"closedBy":"Teuku"},{"id":"h061","what":"Riset Bangkok","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786664880000},{"id":"h060","what":"Figma Ready","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":false,"ts":1786581000000},{"id":"h059","what":"24/7 camera meeting with Eddy","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786581000000,"closedAt":1786749600000,"closedBy":"Teuku"},{"id":"h058","what":"5 mins is the max of break time for streaming","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786581000000,"closedAt":1786749540000,"closedBy":"Teuku"},{"id":"h056","what":"say to Linkedin guy that the money is there","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786580880000,"closedAt":1786749540000,"closedBy":"Teuku"},{"id":"h055","what":"Ask amy to send the money","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786580820000,"closedAt":1786749540000,"closedBy":"Teuku"},{"id":"h054","what":"Official announcement to the driver As you have been informed by the coaches, we will suspend night shifts","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786580820000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h053","what":"Night time livestreaming are not allowed anymore","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786580820000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h052","what":"1:30 UK Time gidpon-zefjaD-vidja7","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786580760000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h051","what":"Keep - Istanbul - Berlin - UAE - London","due":"2026-08-13","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786580700000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h050","what":"Have another barber to set up Etienne","due":"2026-08-12","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786548000000,"closedAt":1786749480000,"closedBy":"Teuku"},{"id":"h049","what":"2 different meeting for dwi 1. Coach SPV Training 2. Sales","due":"2026-08-12","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786543980000,"closedAt":1786748100000,"closedBy":"Teuku"},{"id":"h048","what":"America - Mateus Eurpoe - Hiring Indonesia - Dwi","due":"2026-08-12","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786542660000,"closedAt":1786748100000,"closedBy":"Teuku"},{"id":"h047","what":"Power points for coach supervisors job desc","due":"2026-08-12","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786542540000,"closedAt":1786748100000,"closedBy":"Teuku"},{"id":"h046","what":"Coach Supervisor Duty 1. Supervise Weekly Montlhy Tracker, put a mark for the stream 2. Make sure quality is always there, not blurry, not lagging, no unproffessional, the BRB thing 3. Make sure they are livestreaming as many hours as possible, increase the number of hour 4. Create private contact, relations with drivers, the driver needs to trust him, emotion, empathy (Father figure) --> QC thingy, organize events, create something that could bring the comunity together","due":"2026-08-12","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786542180000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h045","what":"Brief meeting with ozzy - LIvestreaming in Tiktok & Youtube for a while and then if they want to continue watch, go to the app - Fleet","due":"2026-08-12","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786540320000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h044","what":"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check 5. Linkedin 6. Emails and Info 7. Join Us 8. BNB 9. Contact Agencies 10. Contact Businesses","due":"2026-08-10","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786392300000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h043","what":"Advertise single drivers","due":"2026-08-10","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786370220000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h042","what":"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check","due":"2026-08-10","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786366680000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h041","what":"Double-check all emails.","due":"2026-08-07","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786136400000,"closedAt":1786729860000,"closedBy":"Teuku"},{"id":"h040","what":"* Revise the guidelines for all training sessions and related activities. * Review and revise the contract. * Update the training presentation (PPT).","due":"2026-08-07","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786136280000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h039","what":"Open the job advertisement to additional coaches in one week.","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786053660000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h038","what":"1) Speak confidentially with Mateus. 2) Ensure the required 20 hours are allocated proportionally based on the hours spent livestreaming. 3) Apply prorated reimbursement for internet data as well. 4) Revise the contract.","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786050060000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h037","what":"Dwi speak to these guys You havent been livestreaming etc, this money havent been used, data pakai yang kemarin aja.","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786049100000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h036","what":"Speak with Mateus discreetly.","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786049100000,"closedAt":1786729800000,"closedBy":"Teuku"},{"id":"h035","what":"1) The inquiry camera needs to be fixed. 2) The cameras need to be cleaned.","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786037580000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h034","what":"Break time needs to be limited","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786030920000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h033","what":"New york San Franciso Miami London Barcelona","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h032","what":"Event in Brazil","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h031","what":"One event in jkt And One event in Bali","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h030","what":"Find a dinner in Jakarta","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h029","what":"arrange a meeting with the drivers","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786028460000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h028","what":"Working hour rate is 1.17 Extra hours will be paid 1.25","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1786028400000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h027","what":"Arrange a meeting with Gerardo Sergio and Me","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785996600000,"closedAt":1786729740000,"closedBy":"Teuku"},{"id":"h026","what":"Revise the presentation materials more explaining about the app and the website itself","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785996600000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h025","what":"Internship Advertising - People are learning - Provide Training - Provide Equipments - 70% Donations - Exposure and Retentions - Operate as a drivers and as explorers --> Audio Inactive","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785967200000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h024","what":"Followers 1. Instagram 2. Tiktok 3. Facebok 4. Linkedin","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785967200000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h023","what":"Two explorers Campaign 1. For Ozzy 2. For Linkedin --> Post stuff and put job advert there Process the remaining of the go pro","due":"2026-08-06","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785967140000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h022","what":"Denpasar is no longer available.","due":"2026-08-04","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785790680000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h021","what":"Complete the customized one-on-one booking setup.","due":"2026-08-04","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785790020000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h020","what":"There should be someone responsible for managing the social media accounts.","due":"2026-08-02","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785630600000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h019","what":"Tell the Italian team member to start with just one role, either Driver or Explorer.","due":"2026-08-02","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785627120000,"closedAt":1786729680000,"closedBy":"Teuku"},{"id":"h017","what":"Call Ferry Cholis and Kresna.","due":"2026-08-02","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785620400000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h016","what":"Speak with Mateus","due":"2026-08-02","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785616800000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h015","what":"Send a message to Yulfikar reminding him that he needs to complete 20 hours.","due":"2026-08-02","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785616740000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h013","what":"Advertisements 1. Join Us 2. Driver Recruitment **Business Assignments** * **Amori** → Worldwide * Sanjaya → Worldwide * JOCA → Jakarta","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785537000000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h012","what":"Whenever there are new explorers, send the information to Ozzy so that he can update the background information.","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785535680000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h011","what":"Retrieve the GoPro from Yudi and deliver it to another driver in Jakarta.","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785534120000,"closedAt":1786729620000,"closedBy":"Teuku"},{"id":"h010","what":"Add all of them to the radio playlist.","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785533100000,"closedAt":1786729560000,"closedBy":"Teuku"},{"id":"h009","what":"Prepare a playlist with three songs from each music genre.","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785531360000,"closedAt":1786729560000,"closedBy":"Teuku"},{"id":"h008","what":"Repost the job advertisement for the following locations: * Bali * Rio de Janeiro * São Paulo","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785531120000,"closedAt":1786729560000,"closedBy":"Teuku"},{"id":"h007","what":"Prepare a draft email for the Costa Rica business in collaboration with Sergio.","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785531060000,"closedAt":1786729560000,"closedBy":"Gunawan"},{"id":"h006","what":"Tell Gerardo to have a meeting with the costa rica ocmpany (Tiky)","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785528720000,"closedAt":1786723860000,"closedBy":"Teuku"},{"id":"h005","what":"Organize a meeting with Gerardo and Mateus to teach Mateus how to conduct the creation of 3 items","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785526320000,"closedAt":1786722480000,"closedBy":"Teuku"},{"id":"h004","what":"Revise the intro video not long of talking and revise the whole intro video format","due":"2026-08-01","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785526320000,"closedAt":1786722480000,"closedBy":"Teuku"},{"id":"h003","what":"check cheihckcjkachakch k","due":"2026-07-31","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785522420000,"closedAt":1785525840000,"closedBy":"Teuku"},{"id":"h002","what":"asasa","due":"2026-07-31","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785521820000,"closedAt":1785525840000,"closedBy":"Gunawan"},{"id":"h001","what":"sasas","due":"2026-07-31","owner":"Teuku","side":"Sergio","from":"Sergio","done":true,"ts":1785521700000,"closedAt":1785522420000,"closedBy":"Teuku"}],"log":[{"ts":1786993680000,"who":"Gunawan","what":"Tracking \"[16:58, 17/08/2026] Teuku CE: Send whatsapp and emails the 66 [17:02, 17/08/2026] Teuku CE: change the campaign [17:12, 17/08/2026] Teuku CE: make a ppt for fleet\" — due 2026-08-17"},{"ts":1786993620000,"who":"Gunawan","what":"Tracking \"Tuesday, approach Fleets\" — due 2026-08-17"},{"ts":1786993620000,"who":"Gunawan","what":"Tracking \"sediain 50 camera buat fleet di Indo 1. explain 2. how 3. interested 4. Fees 5. schedule the meeting\" — due 2026-08-17"},{"ts":1786993560000,"who":"Gunawan","what":"Tracking \"Speak with Ozzy about the Etienne and Figma\" — due 2026-08-17"},{"ts":1786993560000,"who":"Gunawan","what":"Tracking \"Email bisnis-bisnis di Dubai, sebanyak banyaknya\" — due 2026-08-17"},{"ts":1786965540000,"who":"Teuku","what":"Closed \"Change job LinkedIn to easy apply\""},{"ts":1786965540000,"who":"Teuku","what":"Closed \"**Update LinkedIn job locations:** 1. Mexico City 2. Lisbon 3. Copenhagen 4. Los Angeles → New York 5. Prague → Rio de Janeiro **Update the job language on LinkedIn:** 1. Mexico City, Lisbon, Rio de Janeiro → Portuguese 2. Copenhagen → Spanish 3. New York → English\""},{"ts":1786810620000,"who":"Gunawan","what":"Tracking \"On Monday, change the **LinkedIn job location** to target **Indonesia and Asia**.\" — due 2026-08-15"},{"ts":1786808880000,"who":"Gunawan","what":"Tracking \"give name to the big screen\" — due 2026-08-15"},{"ts":1786808040000,"who":"Gunawan","what":"Tracking \"Double check linkedin Payments\" — due 2026-08-17"},{"ts":1786805100000,"who":"Gunawan","what":"Booked \"njsansjans\" for 2026-08-15"},{"ts":1786805100000,"who":"Gunawan","what":"Booked \"asasasa\" for 2026-08-13"},{"ts":1786804080000,"who":"Teuku","what":"Closed \"Troubleshoot the problem Maite with the same method Bella\""},{"ts":1786803180000,"who":"Gunawan","what":"Booked \"meeting with barber\" for 2026-08-15"},{"ts":1786803120000,"who":"Gunawan","what":"Removed \"meeting with barber\" from the diary"},{"ts":1786795020000,"who":"Gunawan","what":"Booked \"meeting with barber\" for 2026-08-15"},{"ts":1786790940000,"who":"Gunawan","what":"Tracking \"Find businesses in Saudi Arabia and Thailand.\" — due 2026-08-15"},{"ts":1786790940000,"who":"Gunawan","what":"Tracking \"**Update LinkedIn job locations:** 1. Mexico City 2. Lisbon 3. Copenhagen 4. Los Angeles → New York 5. Prague → Rio de Janeiro **Update the job language on LinkedIn:** 1. Mexico City, Lisbon, Rio de Janeiro → Portuguese 2. Copenhagen → Spanish 3. New York → English\" — due 2026-08-15"},{"ts":1786790700000,"who":"Gunawan","what":"Tracking \"Change job LinkedIn to easy apply\" — due 2026-08-15"},{"ts":1786790700000,"who":"Gunawan","what":"Tracking \"Ask Matheus about Gregory schedule\" — due 2026-08-15"},{"ts":1786790580000,"who":"Gunawan","what":"Tracking \"Follow up switch camera to Dwi and Matheus\" — due 2026-08-15"},{"ts":1786790580000,"who":"Gunawan","what":"Tracking \"what type of businesses we can target, and target potentially arabic and thailand\" — due 2026-08-15"},{"ts":1786790580000,"who":"Gunawan","what":"Tracking \"Follow up switch camera from dwi and matheus to new drivers in Bali and Sau Paulo\" — due 2026-08-15"},{"ts":1786790520000,"who":"Gunawan","what":"Tracking \"Tell Matheus and Gerardo to revision the language, and then follow up them\" — due 2026-08-15"},{"ts":1786790520000,"who":"Gunawan","what":"Tracking \"Troubleshoot the problem Maite with the same method Bella\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"Drivers when they go live, show their last live location, then update from real GPS. Don't show stream title.\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"Social media counter tooltip: Show comparison to day before (-10, +40)\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"Add column for baber to track how many cuts they do\" — due 2026-08-15"},{"ts":1786790460000,"who":"Gunawan","what":"Tracking \"ask chat gpt to send a message to - not schedule anymore - Activate GPS location\" — due 2026-08-15"},{"ts":1786790400000,"who":"Gunawan","what":"Tracking \"scheduling with Ozzy to make changes in the website together with Sergio\" — due 2026-08-15"},{"ts":1786790340000,"who":"Gunawan","what":"Tracking \"Put a new account on restream\" — due 2026-08-15"},{"ts":1786790280000,"who":"Gunawan","what":"Tracking \"Find artisan contacts in Bali or other locations.\" — due 2026-08-15"},{"ts":1786790280000,"who":"Gunawan","what":"Tracking \"Follow up with Dwi regarding Sanggar Bali.\" — due 2026-08-15"},{"ts":1786790160000,"who":"Gunawan","what":"Tracking \"Find business contacts\" — due 2026-08-15"},{"ts":1786749660000,"who":"Teuku","what":"Closed \"cek email Sergio\""},{"ts":1786749660000,"who":"Teuku","what":"Closed \"send whatsapp to join us people on aqua\""},{"ts":1786749660000,"who":"Teuku","what":"Closed \"Ettienne jumps on board\""},{"ts":1786749660000,"who":"Teuku","what":"Closed \"opsi taruh go pro di helm buat driver indo\""},{"ts":1786749600000,"who":"Teuku","what":"Closed \"24/7 camera meeting with Eddy\""},{"ts":1786749600000,"who":"Teuku","what":"Closed \"Naikin kuantitas pelamar linkedin\""},{"ts":1786749540000,"who":"Teuku","what":"Closed \"5 mins is the max of break time for streaming\""},{"ts":1786749540000,"who":"Teuku","what":"Closed \"say to Linkedin guy that the money is there\""},{"ts":1786749540000,"who":"Teuku","what":"Closed \"Ask amy to send the money\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Official announcement to the driver As you have been informed by the coaches, we will suspend night shifts\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Night time livestreaming are not allowed anymore\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"1:30 UK Time gidpon-zefjaD-vidja7\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Keep - Istanbul - Berlin - UAE - London\""},{"ts":1786749480000,"who":"Teuku","what":"Closed \"Have another barber to set up Etienne\""},{"ts":1786748100000,"who":"Teuku","what":"Closed \"2 different meeting for dwi 1. Coach SPV Training 2. Sales\""},{"ts":1786748100000,"who":"Teuku","what":"Closed \"America - Mateus Eurpoe - Hiring Indonesia - Dwi\""},{"ts":1786748100000,"who":"Teuku","what":"Closed \"Power points for coach supervisors job desc\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Coach Supervisor Duty 1. Supervise Weekly Montlhy Tracker, put a mark for the stream 2. Make sure quality is always there, not blurry, not lagging, no unproffessional, the BRB thing 3. Make sure they are livestreaming as many hours as possible, increase the number of hour 4. Create private contact, relations with drivers, the driver needs to trust him, emotion, empathy (Father figure) --> QC thingy, organize events, create something that could bring the comunity together\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Brief meeting with ozzy - LIvestreaming in Tiktok & Youtube for a while and then if they want to continue watch, go to the app - Fleet\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check 5. Linkedin 6. Emails and Info 7. Join Us 8. BNB 9. Contact Agencies 10. Contact Businesses\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Advertise single drivers\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check\""},{"ts":1786729860000,"who":"Teuku","what":"Closed \"Double-check all emails.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"* Revise the guidelines for all training sessions and related activities. * Review and revise the contract. * Update the training presentation (PPT).\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"Open the job advertisement to additional coaches in one week.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"1) Speak confidentially with Mateus. 2) Ensure the required 20 hours are allocated proportionally based on the hours spent livestreaming. 3) Apply prorated reimbursement for internet data as well. 4) Revise the contract.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"Dwi speak to these guys You havent been livestreaming etc, this money havent been used, data pakai yang kemarin aja.\""},{"ts":1786729800000,"who":"Teuku","what":"Closed \"Speak with Mateus discreetly.\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"1) The inquiry camera needs to be fixed. 2) The cameras need to be cleaned.\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Break time needs to be limited\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"New york San Franciso Miami London Barcelona\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Event in Brazil\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"One event in jkt And One event in Bali\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Find a dinner in Jakarta\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"arrange a meeting with the drivers\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Working hour rate is 1.17 Extra hours will be paid 1.25\""},{"ts":1786729740000,"who":"Teuku","what":"Closed \"Arrange a meeting with Gerardo Sergio and Me\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Revise the presentation materials more explaining about the app and the website itself\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Internship Advertising - People are learning - Provide Training - Provide Equipments - 70% Donations - Exposure and Retentions - Operate as a drivers and as explorers --> Audio Inactive\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Followers 1. Instagram 2. Tiktok 3. Facebok 4. Linkedin\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Two explorers Campaign 1. For Ozzy 2. For Linkedin --> Post stuff and put job advert there Process the remaining of the go pro\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Denpasar is no longer available.\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Complete the customized one-on-one booking setup.\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"There should be someone responsible for managing the social media accounts.\""},{"ts":1786729680000,"who":"Teuku","what":"Closed \"Tell the Italian team member to start with just one role, either Driver or Explorer.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Call Ferry Cholis and Kresna.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Speak with Mateus\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Send a message to Yulfikar reminding him that he needs to complete 20 hours.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Advertisements 1. Join Us 2. Driver Recruitment **Business Assignments** * **Amori** → Worldwide * Sanjaya → Worldwide * JOCA → Jakarta\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Whenever there are new explorers, send the information to Ozzy so that he can update the background information.\""},{"ts":1786729620000,"who":"Teuku","what":"Closed \"Retrieve the GoPro from Yudi and deliver it to another driver in Jakarta.\""},{"ts":1786729560000,"who":"Teuku","what":"Closed \"Add all of them to the radio playlist.\""},{"ts":1786729560000,"who":"Teuku","what":"Closed \"Prepare a playlist with three songs from each music genre.\""},{"ts":1786729560000,"who":"Teuku","what":"Closed \"Repost the job advertisement for the following locations: * Bali * Rio de Janeiro * São Paulo\""},{"ts":1786729560000,"who":"Gunawan","what":"Closed \"Prepare a draft email for the Costa Rica business in collaboration with Sergio.\""},{"ts":1786724100000,"who":"Gunawan","what":"Tracking \"hubungi perusahaan kargo (logistik)\" — due 2026-08-14"},{"ts":1786724040000,"who":"Gunawan","what":"Tracking \"cek email Sergio\" — due 2026-08-14"},{"ts":1786723920000,"who":"Teuku","what":"Closed \"1. Start to stream it from tiktok ig etc using OBS for socmed fb, linkedin, youtube, tiktok, Kick, Twitch, vaughn live 2. Research about socmed that does livestream that can be used for the campaign\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"50 Channels on youtube, Facebook Twitch Kick Tiktok only 1 channel\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"Make a script that can be used by the coaches To train and to have the first meeting with the interns\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"Mexico City Los Angeles Coppenhagen Lisbon Prague\""},{"ts":1786723920000,"who":"Teuku","what":"Closed \"update min livestream from 5 hours to 10 hours\""},{"ts":1786723860000,"who":"Teuku","what":"Closed \"Tell Gerardo to have a meeting with the costa rica ocmpany (Tiky)\""},{"ts":1786723860000,"who":"Gunawan","what":"Tracking \"update min livestream from 5 hours to 10 hours\" — due 2026-08-14"},{"ts":1786722480000,"who":"Teuku","what":"Closed \"Organize a meeting with Gerardo and Mateus to teach Mateus how to conduct the creation of 3 items\""},{"ts":1786722480000,"who":"Teuku","what":"Closed \"Revise the intro video not long of talking and revise the whole intro video format\""},{"ts":1786665300000,"who":"Gunawan","what":"Tracking \"Mexico City Los Angeles Coppenhagen Lisbon Prague\" — due 2026-08-13"},{"ts":1786665300000,"who":"Gunawan","what":"Tracking \"send whatsapp to join us people on aqua\" — due 2026-08-13"},{"ts":1786665180000,"who":"Gunawan","what":"Booked \"Call with Sergio\" for 2026-08-14"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"Box Bella needs to be sent\" — due 2026-08-13"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"opsi taruh go pro di helm buat driver indo\" — due 2026-08-13"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"Ettienne jumps on board\" — due 2026-08-13"},{"ts":1786665120000,"who":"Gunawan","what":"Tracking \"Make a script that can be used by the coaches To train and to have the first meeting with the interns\" — due 2026-08-13"},{"ts":1786665060000,"who":"Gunawan","what":"Tracking \"50 Channels on youtube, Facebook Twitch Kick Tiktok only 1 channel\" — due 2026-08-13"},{"ts":1786665000000,"who":"Gunawan","what":"Tracking \"1. Start to stream it from tiktok ig etc using OBS for socmed fb, linkedin, youtube, tiktok, Kick, Twitch, vaughn live 2. Research about socmed that does livestream that can be used for the campaign\" — due 2026-08-13"},{"ts":1786664880000,"who":"Gunawan","what":"Tracking \"Naikin kuantitas pelamar linkedin\" — due 2026-08-13"},{"ts":1786664880000,"who":"Gunawan","what":"Tracking \"Riset Bangkok\" — due 2026-08-13"},{"ts":1786581000000,"who":"Gunawan","what":"Tracking \"Figma Ready\" — due 2026-08-13"},{"ts":1786581000000,"who":"Gunawan","what":"Tracking \"24/7 camera meeting with Eddy\" — due 2026-08-13"},{"ts":1786581000000,"who":"Gunawan","what":"Tracking \"5 mins is the max of break time for streaming\" — due 2026-08-13"},{"ts":1786580940000,"who":"Gunawan","what":"Booked \"Call with Sergio\" for 2026-08-13"},{"ts":1786580880000,"who":"Gunawan","what":"Tracking \"say to Linkedin guy that the money is there\" — due 2026-08-13"},{"ts":1786580820000,"who":"Gunawan","what":"Tracking \"Ask amy to send the money\" — due 2026-08-13"},{"ts":1786580820000,"who":"Gunawan","what":"Tracking \"Official announcement to the driver As you have been informed by the coaches, we will suspend night shifts\" — due 2026-08-13"},{"ts":1786580820000,"who":"Gunawan","what":"Tracking \"Night time livestreaming are not allowed anymore\" — due 2026-08-13"},{"ts":1786580760000,"who":"Gunawan","what":"Tracking \"1:30 UK Time gidpon-zefjaD-vidja7\" — due 2026-08-13"},{"ts":1786580700000,"who":"Gunawan","what":"Tracking \"Keep - Istanbul - Berlin - UAE - London\" — due 2026-08-13"},{"ts":1786548000000,"who":"Gunawan","what":"Tracking \"Have another barber to set up Etienne\" — due 2026-08-12"},{"ts":1786543980000,"who":"Gunawan","what":"Tracking \"2 different meeting for dwi 1. Coach SPV Training 2. Sales\" — due 2026-08-12"},{"ts":1786542660000,"who":"Gunawan","what":"Tracking \"America - Mateus Eurpoe - Hiring Indonesia - Dwi\" — due 2026-08-12"},{"ts":1786542540000,"who":"Gunawan","what":"Tracking \"Power points for coach supervisors job desc\" — due 2026-08-12"},{"ts":1786542180000,"who":"Gunawan","what":"Tracking \"Coach Supervisor Duty 1. Supervise Weekly Montlhy Tracker, put a mark for the stream 2. Make sure quality is always there, not blurry, not lagging, no unproffessional, the BRB thing 3. Make sure they are livestreaming as many hours as possible, increase the number of hour 4. Create private contact, relations with drivers, the driver needs to trust him, emotion, empathy (Father figure) --> QC thingy, organize events, create something that could bring the comunity together\" — due 2026-08-12"},{"ts":1786540320000,"who":"Gunawan","what":"Tracking \"Brief meeting with ozzy - LIvestreaming in Tiktok & Youtube for a while and then if they want to continue watch, go to the app - Fleet\" — due 2026-08-12"},{"ts":1786392300000,"who":"Gunawan","what":"Tracking \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check 5. Linkedin 6. Emails and Info 7. Join Us 8. BNB 9. Contact Agencies 10. Contact Businesses\" — due 2026-08-10"},{"ts":1786370220000,"who":"Gunawan","what":"Tracking \"Advertise single drivers\" — due 2026-08-10"},{"ts":1786366680000,"who":"Gunawan","what":"Tracking \"1. Important Notes 2. Weekly / Monthly 3. Dashboard 4. Globe Check\" — due 2026-08-10"},{"ts":1786136400000,"who":"Gunawan","what":"Tracking \"Double-check all emails.\" — due 2026-08-07"},{"ts":1786136280000,"who":"Gunawan","what":"Tracking \"* Revise the guidelines for all training sessions and related activities. * Review and revise the contract. * Update the training presentation (PPT).\" — due 2026-08-07"},{"ts":1786053660000,"who":"Gunawan","what":"Tracking \"Open the job advertisement to additional coaches in one week.\" — due 2026-08-06"},{"ts":1786050060000,"who":"Gunawan","what":"Tracking \"1) Speak confidentially with Mateus. 2) Ensure the required 20 hours are allocated proportionally based on the hours spent livestreaming. 3) Apply prorated reimbursement for internet data as well. 4) Revise the contract.\" — due 2026-08-06"},{"ts":1786049100000,"who":"Gunawan","what":"Tracking \"Dwi speak to these guys You havent been livestreaming etc, this money havent been used, data pakai yang kemarin aja.\" — due 2026-08-06"},{"ts":1786049100000,"who":"Gunawan","what":"Tracking \"Speak with Mateus discreetly.\" — due 2026-08-06"},{"ts":1786037580000,"who":"Gunawan","what":"Tracking \"1) The inquiry camera needs to be fixed. 2) The cameras need to be cleaned.\" — due 2026-08-06"},{"ts":1786030920000,"who":"Gunawan","what":"Tracking \"Break time needs to be limited\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"New york San Franciso Miami London Barcelona\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"Event in Brazil\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"One event in jkt And One event in Bali\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"Find a dinner in Jakarta\" — due 2026-08-06"},{"ts":1786028460000,"who":"Gunawan","what":"Tracking \"arrange a meeting with the drivers\" — due 2026-08-06"},{"ts":1786028400000,"who":"Gunawan","what":"Tracking \"Working hour rate is 1.17 Extra hours will be paid 1.25\" — due 2026-08-06"},{"ts":1785996600000,"who":"Gunawan","what":"Tracking \"Arrange a meeting with Gerardo Sergio and Me\" — due 2026-08-06"},{"ts":1785996600000,"who":"Gunawan","what":"Tracking \"Revise the presentation materials more explaining about the app and the website itself\" — due 2026-08-06"},{"ts":1785967200000,"who":"Gunawan","what":"Tracking \"Internship Advertising - People are learning - Provide Training - Provide Equipments - 70% Donations - Exposure and Retentions - Operate as a drivers and as explorers --> Audio Inactive\" — due 2026-08-06"},{"ts":1785967200000,"who":"Gunawan","what":"Tracking \"Followers 1. Instagram 2. Tiktok 3. Facebok 4. Linkedin\" — due 2026-08-06"},{"ts":1785967140000,"who":"Gunawan","what":"Tracking \"Two explorers Campaign 1. For Ozzy 2. For Linkedin --> Post stuff and put job advert there Process the remaining of the go pro\" — due 2026-08-06"},{"ts":1785790680000,"who":"Gunawan","what":"Tracking \"Denpasar is no longer available.\" — due 2026-08-04"},{"ts":1785790020000,"who":"Gunawan","what":"Tracking \"Complete the customized one-on-one booking setup.\" — due 2026-08-04"},{"ts":1785630600000,"who":"Gunawan","what":"Tracking \"There should be someone responsible for managing the social media accounts.\" — due 2026-08-02"},{"ts":1785627120000,"who":"Gunawan","what":"Tracking \"Tell the Italian team member to start with just one role, either Driver or Explorer.\" — due 2026-08-02"},{"ts":1785622500000,"who":"Gunawan","what":"Booked \"Meeting with Gerardo\" for 2026-08-03"},{"ts":1785620400000,"who":"Gunawan","what":"Tracking \"Call Ferry Cholis and Kresna.\" — due 2026-08-02"},{"ts":1785616800000,"who":"Gunawan","what":"Tracking \"Speak with Mateus\" — due 2026-08-02"},{"ts":1785616740000,"who":"Gunawan","what":"Tracking \"Send a message to Yulfikar reminding him that he needs to complete 20 hours.\" — due 2026-08-02"},{"ts":1785537120000,"who":"Gunawan","what":"Booked \"Sergio will return to London from Italy on 18 August.\" for 2026-08-18"},{"ts":1785537000000,"who":"Gunawan","what":"Tracking \"Advertisements 1. Join Us 2. Driver Recruitment **Business Assignments** * **Amori** → Worldwide * Sanjaya → Worldwide * JOCA → Jakarta\" — due 2026-08-01"},{"ts":1785535680000,"who":"Gunawan","what":"Tracking \"Whenever there are new explorers, send the information to Ozzy so that he can update the background information.\" — due 2026-08-01"},{"ts":1785534120000,"who":"Gunawan","what":"Tracking \"Retrieve the GoPro from Yudi and deliver it to another driver in Jakarta.\" — due 2026-08-01"},{"ts":1785533100000,"who":"Gunawan","what":"Tracking \"Add all of them to the radio playlist.\" — due 2026-08-01"},{"ts":1785531360000,"who":"Gunawan","what":"Tracking \"Prepare a playlist with three songs from each music genre.\" — due 2026-08-01"},{"ts":1785531120000,"who":"Gunawan","what":"Tracking \"Repost the job advertisement for the following locations: * Bali * Rio de Janeiro * São Paulo\" — due 2026-08-01"},{"ts":1785531060000,"who":"Gunawan","what":"Tracking \"Prepare a draft email for the Costa Rica business in collaboration with Sergio.\" — due 2026-08-01"},{"ts":1785528720000,"who":"Gunawan","what":"Tracking \"Tell Gerardo to have a meeting with the costa rica ocmpany (Tiky)\" — due 2026-08-01"},{"ts":1785526320000,"who":"Gunawan","what":"Tracking \"Organize a meeting with Gerardo and Mateus to teach Mateus how to conduct the creation of 3 items\" — due 2026-08-01"},{"ts":1785526320000,"who":"Gunawan","what":"Tracking \"Revise the intro video not long of talking and revise the whole intro video format\" — due 2026-08-01"},{"ts":1785525840000,"who":"Gunawan","what":"Closed \"asasa\""},{"ts":1785525840000,"who":"Teuku","what":"Closed \"check cheihckcjkachakch k\""},{"ts":1785522420000,"who":"Teuku","what":"Closed \"sasas\""},{"ts":1785522420000,"who":"Gunawan","what":"Tracking \"check cheihckcjkachakch k\" — due 2026-07-31"},{"ts":1785521820000,"who":"Gunawan","what":"Tracking \"asasa\" — due 2026-07-31"},{"ts":1785521700000,"who":"Gunawan","what":"Tracking \"sasas\" — due 2026-07-31"}]};
+function seed(){
+  return JSON.parse(document.getElementById('seedData').textContent);
+}
+async function load(){
+  try{
+    const got = await Store.get(KEY, true);
+    if(got){ lastRaw = got.value; R = JSON.parse(got.value); }
+    else { R = seed(); queueSave(); }
+  }catch(_){ R = seed(); queueSave(); }
+  setSync('ok');
+}
+
+/* every mutation goes through here: mutate → paint → save in the background */
+function commit(mutate, opts){
+  mutate();
+  R.rev = (R.rev||0) + 1;
+  if(R.log.length > LOG_CAP) R.log.length = LOG_CAP;
+  if(opts && opts.form) paintForm();
+  paintList();
+  paintChrome();
+  queueSave();
+}
+function queueSave(){
+  dirty = true;
+  if(flushing) return;
+  flushing = true;
+  setSync('busy');
+  setTimeout(flush, 0);              // off the click's frame
+}
+async function flush(){
+  let fails = 0;
+  while(dirty){
+    dirty = false;
+    const raw = JSON.stringify(R);
+    try{
+      await Store.set(KEY, raw, true);
+      lastRaw = raw; fails = 0; setSync('ok');
+    }catch(err){
+      dirty = true; fails++;
+      setSync('bad');
+      console.warn('Helm save failed:', err);
+      if(fails >= 4){ toast('Not saving. Your changes are still on screen — take a full backup.', true); break; }
+      await new Promise(r=>setTimeout(r, 800*fails));
+    }
+  }
+  flushing = false;
+}
+function setSync(s){
+  const el = document.getElementById('sync');
+  el.className = 'synced' + (s==='busy'?' busy':s==='bad'?' bad':'');
+  document.getElementById('syncedAt').textContent =
+    s==='busy' ? 'saving…' : s==='bad' ? 'retrying' : 'synced ' + clock(Date.now());
+}
+function note(what){ R.log.unshift({ts:Date.now(), who:me, what}); }
+
+/* =========================================================
+   2. DERIVED — memoised per paint, not per row
+   ========================================================= */
+let D = {};
+function derive(){
+  TODAY = iso(new Date());
+  const open = R.deadlines.filter(x=>!x.done);
+  const cut  = shiftDays(-30);
+  D = {
+    open,
+    slipped:  open.filter(x=>x.due <  TODAY),
+    dueToday: open.filter(x=>x.due === TODAY),
+    openDecisions: R.decisions.filter(d=>d.status==='open'),
+    next: R.schedule.filter(x=>x.when.slice(0,10) >= TODAY).sort((a,b)=>a.when<b.when?-1:1)[0],
+    committed: R.money.reduce((s,m)=>
+      s + (m.direction==='out' && (m.settled==='owed' || m.date>=cut) ? Number(m.amount||0) : 0), 0)
+  };
+}
+const inSide = x => side==='All' || x.side===side;
+function blocks(e){
+  if(e.direction!=='out') return null;
+  const a = Number(e.amount||0);
+  if(a > R.config.itemCap) return 'it is over '+rp(R.config.itemCap)+' on its own';
+  if(D.committed + a > R.config.monthCap) return 'it takes committed exposure past '+rp(R.config.monthCap);
+  return null;
+}
+
+/* =========================================================
+   3. PAINT — three independent regions, never the whole page
+   ========================================================= */
+function paintChrome(){
+  derive();
+  document.getElementById('asTeuku').setAttribute('aria-pressed', me==='Teuku');
+  document.getElementById('asGunawan').setAttribute('aria-pressed', me==='Gunawan');
+  document.getElementById('briefDate').textContent =
+    'Watch brief · ' + new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+
+  const s=D.slipped.length, t=D.dueToday.length, n=D.next;
+  document.getElementById('briefLine').innerHTML =
+    (s?'<span class="slip">'+s+' deadline'+(s===1?' has':'s have')+' slipped</span>. ':'Nothing has slipped. ')+
+    (t?'<span class="today">'+t+' due today</span>. ':'Nothing due today. ')+
+    (n?'Next up: '+esc(n.what)+' on '+new Date(n.when).toLocaleDateString('en-GB',{day:'numeric',month:'long'})+', '+whenWord(n.when.slice(0,10))+'.'
+      :'Nothing on the calendar.');
+
+  document.getElementById('briefBtns').innerHTML =
+    '<button class="btn primary" id="buildSend">Build the 07:00 send</button>' +
+    '<button class="btn" id="exportLedger">Export ledger</button>'
+    + '<button class="btn" id="fullBackup">Full backup</button>'
+    + '<button class="btn" id="restore">Restore a backup</button>'
+    + '<input type="file" id="restoreFile" accept="application/json" hidden>';
+
+  const tabsHtml = [['decisions','DECISIONS',D.openDecisions.length],['money','MONEY',0],
+                    ['schedule','SCHEDULE',0],['deadlines','DEADLINES',D.slipped.length],['log','LOG',0]]
+    .map(([id,label,n2])=>'<button role="tab" data-tab="'+id+'" aria-selected="'+(tab===id)+'">'+label+
+      (n2?'<span class="pill">'+n2+'</span>':'')+'</button>').join('');
+  const tabsEl = document.getElementById('tabs');
+  if(tabsEl.dataset.sig !== tabsHtml){ tabsEl.innerHTML = tabsHtml; tabsEl.dataset.sig = tabsHtml; }
+
+  const chipSlot = document.getElementById('chipSlot');
+  const chipsHtml = tab==='log' ? '' : '<div class="chips">'+['All',...SIDES]
+    .map(s2=>'<button class="chip" data-side="'+s2+'" aria-pressed="'+(side===s2)+'">'+s2+'</button>').join('')+'</div>';
+  if(chipSlot.dataset.sig !== chipsHtml){ chipSlot.innerHTML = chipsHtml; chipSlot.dataset.sig = chipsHtml; }
+}
+
+/* forms only repaint on tab / role change — typing is never wiped by a save */
+function paintForm(){
+  const slot = document.getElementById('formSlot');
+  const sig = me+'|'+tab;
+  if(slot.dataset.sig === sig) return;
+  slot.dataset.sig = sig;
+  slot.innerHTML = formFor(tab);
+}
+function paintList(){
+  derive();
+  document.getElementById('listSlot').innerHTML =
+    tab==='decisions'? listDecisions() :
+    tab==='money'    ? listMoney()     :
+    tab==='schedule' ? listSchedule()  :
+    tab==='deadlines'? listDeadlines() : listLog();
+}
+function paintAll(){ paintChrome(); paintForm(); paintList(); }
+
+const sideSelect = (id,v) => '<select id="'+id+'">'+SIDES.map(s=>'<option'+(s===(v||'Sergio')?' selected':'')+'>'+s+'</option>').join('')+'</select>';
+
+/* ---------- forms (Gunawan only) ---------- */
+function formFor(t){
+  const dflt = side==='All' ? 'Sergio' : side;
+  if(t==='deadlines') return '<div class="card">'
+    + '<div class="field span"><label>What\'s owed</label><input id="kWhat" placeholder="SPX aptitude test submission"></div>'
+    + '<div class="grid" style="margin-top:18px">'
+    +  '<div class="field"><label>Due</label><input id="kDue" type="date" value="'+TODAY+'"></div>'
+    +  '<div class="field"><label>Whose job</label><select id="kOwner">'+PEOPLE.map(p=>'<option>'+p+'</option>').join('')+'</select></div>'
+    +  '<div class="field"><label>Who asked for it</label><input id="kFrom" placeholder="Sergio"></div>'
+    + '</div><div class="grid" style="margin-top:18px"><div class="field"><label>Which side of the house</label>'+sideSelect('kSide',dflt)+'</div></div>'
+    + '<button class="submit" data-do="track">+ Track it</button></div>';
+
+  if(t==='decisions') return '<div class="card">'
+    + '<div class="field span"><label>What needs a yes or no</label><input id="dTitle" placeholder="Pay the Bandung vendor deposit"></div>'
+    + '<div class="grid" style="margin-top:18px">'
+    +  '<div class="field"><label>Amount, if any</label><input id="dAmount" type="number" min="0" placeholder="4500000"></div>'
+    +  '<div class="field"><label>Needed by</label><input id="dBy" type="date" value="'+TODAY+'"></div>'
+    +  '<div class="field"><label>Which side of the house</label>'+sideSelect('dSide',dflt)+'</div>'
+    + '</div><div class="field span" style="margin-top:18px"><label>Context he needs to decide</label>'
+    +  '<textarea id="dContext" placeholder="Quote is 12% under the last one. They hold the slot until Friday."></textarea></div>'
+    + '<button class="submit" data-do="raise">+ Raise it</button></div>';
+
+  if(t==='money') return '<div class="card" style="margin-top:18px">'
+    + '<div class="grid two">'
+    +  '<div class="field"><label>What it is</label><input id="mWhat" placeholder="Cleaner, Kemang unit"></div>'
+    +  '<div class="field"><label>Amount</label><input id="mAmount" type="number" min="0" placeholder="750000"></div>'
+    + '</div><div class="grid" style="margin-top:18px">'
+    +  '<div class="field"><label>Direction</label><select id="mDir"><option value="out">Money out</option><option value="in">Money in</option></select></div>'
+    +  '<div class="field"><label>Date</label><input id="mDate" type="date" value="'+TODAY+'"></div>'
+    +  '<div class="field"><label>Which side of the house</label>'+sideSelect('mSide',dflt)+'</div>'
+    + '</div><div class="grid" style="margin-top:18px">'
+    +  '<div class="field"><label>Bucket</label><input id="mBucket" placeholder="Property ops"></div>'
+    +  '<div class="field"><label>Repeats</label><select id="mRepeat"><option>One-off</option><option>Monthly</option><option>Weekly</option></select></div>'
+    +  '<div class="field"><label>Money actually moved?</label><select id="mSettled"><option value="owed">Not yet — owed</option><option value="paid">Yes — paid</option></select></div>'
+    + '</div><button class="submit" data-do="logmoney">+ Log it</button></div>';
+
+  if(t==='schedule') return '<div class="card">'
+    + '<div class="field span"><label>What\'s happening</label><input id="sWhat" placeholder="Call with Sergio"></div>'
+    + '<div class="grid" style="margin-top:18px">'
+    +  '<div class="field"><label>When</label><input id="sWhen" type="datetime-local"></div>'
+    +  '<div class="field"><label>Where</label><input id="sWhere" placeholder="Zoom"></div>'
+    +  '<div class="field"><label>Which side of the house</label>'+sideSelect('sSide',dflt)+'</div>'
+    + '</div><div class="field span" style="margin-top:18px"><label>What he needs to walk in knowing</label>'
+    +  '<textarea id="sBrief" placeholder="Bring the August handover doc."></textarea></div>'
+    + '<button class="submit" data-do="schedule">+ Put it in</button></div>';
+  return '';
+}
+function clearForm(ids){ ids.forEach(i=>{ const el=document.getElementById(i); if(el) el.value=''; }); }
+
+/* ---------- lists ---------- */
+function listDeadlines(){
+  const closedAll = R.deadlines.filter(x=>x.done && inSide(x));
+  const bar = '<button class="btn" data-do="toggleclosed">'
+    + (showClosed ? 'Hide closed work' : 'Show '+closedAll.length+' closed')+'</button>';
+  const items = D.open.filter(inSide).sort((a,b)=>a.due<b.due?-1:1);
+  if(!items.length) return bar+'<div class="empty">Nothing owed. Gunawan tracks anything with a date on it.</div>'+closedBlock(closedAll);
+  return bar + '<div class="rows">' + items.map(k=>{
+    const g = gap(TODAY,k.due);
+    const when = g<0 ? '<span class="red">'+(-g)+' day'+(g===-1?'':'s')+' late</span>' : g===0 ? 'due today' : 'due '+whenWord(k.due);
+    return '<div class="row '+(g<0?'late':g===0?'warn':'')+'" data-id="'+k.id+'"><div class="body">'
+      + '<span class="tag">'+k.side+'</span><h3>'+esc(k.what)+'</h3>'
+      + '<div class="meta">'+when+' · '+k.due+' · '+k.owner+(k.from?' · from '+esc(k.from):'')+'</div>'
+      + '</div><div class="rowacts">'
+      + '<button class="done" data-do="close" data-id="'+k.id+'">✓ Done</button>'
+      + '<button class="ghost danger" data-do="drop" data-id="'+k.id+'">Void</button></div></div>';
+  }).join('') + '</div>' + closedBlock(closedAll);
+}
+function closedBlock(list){
+  if(!showClosed || !list.length) return '';
+  const rows = list.slice().sort((a,b)=>(b.closedAt||b.ts)-(a.closedAt||a.ts)).slice(0,120);
+  return '<div class="eyebrow" style="margin-top:34px">Closed · '+list.length+'</div><div class="rows">'
+    + rows.map(k=>'<div class="row" style="opacity:.55"><div class="body"><span class="tag">'+k.side+'</span>'
+      + '<h3>'+esc(k.what)+'</h3><div class="meta">closed '+(k.closedAt?stamp(k.closedAt):'—')
+      + (k.closedBy?' by '+k.closedBy:'')+' · was due '+k.due+'</div></div></div>').join('')
+    + '</div>';
+}
+function listDecisions(){
+  const open = D.openDecisions.filter(inSide);
+  const shut = R.decisions.filter(d=>d.status!=='open' && inSide(d)).slice(0,8);
+  let h = '';
+  if(!open.length){
+    h += '<div class="empty">Nothing raised. Anything neither of you can call alone goes here.</div>';
+  } else {
+    h += '<div class="rows">' + open.map(d =>
+      '<div class="row '+(gap(TODAY,d.by)<0?'late':'warn')+'" data-id="'+d.id+'"><div class="body">'
+      + '<span class="tag">'+d.side+'</span><h3>'+esc(d.title)+'</h3>'
+      + '<div class="meta">'+(d.amount?rp(d.amount)+' · ':'')+'needed '+whenWord(d.by)+' · raised by '+d.raisedBy+'</div>'
+      + (d.context?'<div class="context">'+esc(d.context)+'</div>':'')
+      + '</div><div class="rowacts">'
+      + '<button class="done" data-do="decide" data-verdict="approved" data-id="'+d.id+'">Approve</button>'
+      + '<button class="ghost danger" data-do="decide" data-verdict="declined" data-id="'+d.id+'">Decline</button>'
+      + '</div></div>').join('') + '</div>';
+  }
+  if(shut.length) h += '<div class="rows">' + shut.map(d =>
+    '<div class="row"><div class="body"><span class="tag">'+d.side+'</span>'
+    + '<h3 style="opacity:.62">'+esc(d.title)+'</h3>'
+    + '<div class="meta">'+d.status+' by '+d.closedBy+' · '+stamp(d.closedAt)+'</div></div></div>').join('') + '</div>';
+  return h;
+}
+function listMoney(){
+  const period = TODAY.slice(0,7);
+  const rows = R.money.filter(m=>m.date.slice(0,7)===period && inSide(m));
+  let cin=0,cpaid=0,cowed=0;
+  for(const m of rows){
+    const a = Number(m.amount||0);
+    if(m.direction==='in') cin+=a; else if(m.settled==='paid') cpaid+=a; else cowed+=a;
+  }
+  const pct = Math.min(100, Math.round(D.committed/(R.config.monthCap||1)*100));
+  let h = '<div class="tiles">'
+    + '<div class="tile"><div class="k">IN</div><div class="v in">'+rp(cin)+'</div></div>'
+    + '<div class="tile"><div class="k">OUT, PAID</div><div class="v">'+rp(cpaid)+'</div></div>'
+    + '<div class="tile"><div class="k">OUT, OWED</div><div class="v owed">'+rp(cowed)+'</div></div>'
+    + '<div class="tile"><div class="k">LEFT</div><div class="v left">'+rp(cin-cpaid-cowed)+'</div></div></div>'
+    + '<div class="exposure"><div class="top"><span>Committed exposure — paid in the last 30 days, plus everything promised and unpaid</span>'
+    + '<span>'+rp(D.committed)+' / '+rp(R.config.monthCap)+'</span></div>'
+    + '<div class="bar"><i class="'+(D.committed>R.config.monthCap?'over':'')+'" style="width:'+pct+'%"></i></div></div>'
+    + '<div class="lock"><p>Over '+rp(R.config.itemCap)+' on its own, or anything that breaks the '+rp(R.config.monthCap)
+    + ' cap, becomes a decision rather than an entry. Post-dating it doesn\'t get around either.</p>'
+    + '<div class="caps"><input id="capItem" type="number" value="'+R.config.itemCap+'" aria-label="Single item cap">'
+    + '<input id="capMonth" type="number" value="'+R.config.monthCap+'" aria-label="Committed exposure cap"></div>'
+    + '</div><div class="ledger">';
+  h += rows.length
+    ? rows.slice().sort((a,b)=>a.date<b.date?1:-1).map(m =>
+        '<div class="lrow" data-id="'+m.id+'"><div><span class="tag">'+m.side+'</span>'
+        + '<div style="font-weight:600;margin-top:9px">'+esc(m.what)+'</div>'
+        + '<div class="meta">'+m.date+' · '+esc(m.bucket||'unfiled')+' · '+String(m.repeats||'').toLowerCase()+' · '+(m.settled==='paid'?'paid':'owed')+'</div></div>'
+        + '<div style="display:flex;align-items:center;gap:14px"><span class="amt '+m.direction+'">'+(m.direction==='out'?'−':'+')+' '+rp(m.amount)+'</span>'
+        + (m.direction==='out'&&m.settled==='owed' ? '<button class="done" data-do="settle" data-id="'+m.id+'">Mark paid</button>' : '')
+        + '<button class="ghost danger" data-do="voidmoney" data-id="'+m.id+'">Void</button></div></div>').join('')
+    : '<div class="empty">No entries this month.</div>';
+  return h + '</div>';
+}
+function shiftMonth(key, d){
+  let [y,m] = key.split('-').map(Number);
+  m += d; y += Math.floor((m-1)/12); m = ((m-1)%12+12)%12+1;
+  return y+'-'+pad(m);
+}
+function dayIndex(){
+  /* one pass over both collections — the grid reads from this, not from the arrays */
+  const ix = {};
+  const bump = (d,k) => { (ix[d] = ix[d] || {ev:0,due:0,late:0})[k]++; };
+  for(const s of R.schedule) if(inSide(s)) bump(s.when.slice(0,10),'ev');
+  for(const k of R.deadlines) if(!k.done && inSide(k)) bump(k.due, k.due < TODAY ? 'late' : 'due');
+  return ix;
+}
+function calendar(){
+  const key = calMonth || TODAY.slice(0,7);
+  const [Y,M] = key.split('-').map(Number);
+  const first = new Date(Y, M-1, 1);
+  const lead  = (first.getDay()+6)%7;               // grid starts Monday
+  const start = new Date(Y, M-1, 1-lead);
+  const ix = dayIndex();
+  const title = first.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+
+  let cells = '';
+  for(let i=0;i<42;i++){
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate()+i);
+    const ds = iso(d);
+    const mk = ix[ds];
+    const cls = ['day'];
+    if(ds.slice(0,7)!==key) cls.push('other');
+    if(ds===TODAY) cls.push('today');
+    if(ds===calSel) cls.push('sel');
+    cells += '<button class="'+cls.join(' ')+'" data-do="calday" data-date="'+ds+'" aria-label="'+ds+'">'
+      + '<span class="n">'+d.getDate()+'</span><span class="marks">'
+      + (mk ? '<i class="late" style="'+(mk.late?'':'display:none')+'"></i>'
+             +'<i class="due" style="'+(mk.due ?'':'display:none')+'"></i>'
+             +'<i class="ev" style="'+(mk.ev  ?'':'display:none')+'"></i>' : '')
+      + '</span></button>';
+    if(i>34 && ds.slice(0,7)!==key && (i+1)%7===0) break;   // drop a trailing empty row
+  }
+
+  return '<div class="cal"><div class="calhead">'
+    + '<button class="calnav" data-do="calprev" aria-label="Previous month">‹</button>'
+    + '<button class="calnav" data-do="calnext" aria-label="Next month">›</button>'
+    + '<span class="mo">'+title+'</span>'
+    + '<button class="caltoday" data-do="caltoday">Today</button></div>'
+    + '<div class="calgrid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<div class="dow">'+d+'</div>').join('')
+    + cells + '</div>'
+    + '<div class="callegend"><span><i class="ev"></i>Diary</span><span><i class="due"></i>Due</span>'
+    + '<span><i class="late"></i>Overdue</span></div></div>';
+}
+function dayPanel(date){
+  const evs = R.schedule.filter(s=>inSide(s) && s.when.slice(0,10)===date).sort((a,b)=>a.when<b.when?-1:1);
+  const dls = R.deadlines.filter(k=>!k.done && inSide(k) && k.due===date);
+  const head = '<div class="eyebrow" style="margin-top:6px">'+new Date(date+'T00:00:00')
+      .toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+' · '+whenWord(date)+'</div>';
+  if(!evs.length && !dls.length)
+    return head + '<div class="empty">Nothing on this day.</div>';
+  let h = head + '<div class="rows">';
+  for(const s of evs)
+    h += '<div class="row"><div class="body"><span class="tag">'+s.side+'</span><h3>'+esc(s.what)+'</h3>'
+       + '<div class="meta">'+clock(s.when)+(s.where?' · '+esc(s.where):'')+'</div>'
+       + (s.brief?'<div class="context">'+esc(s.brief)+'</div>':'')
+       + '</div><div class="rowacts"><button class="ghost danger" data-do="unschedule" data-id="'+s.id+'">Delete</button></div></div>';
+  for(const k of dls)
+    h += '<div class="row '+(k.due<TODAY?'late':'warn')+'"><div class="body"><span class="tag">'+k.side+'</span>'
+       + '<h3>'+esc(k.what)+'</h3><div class="meta">due · '+k.owner+(k.from?' · from '+esc(k.from):'')+'</div>'
+       + '</div><div class="rowacts"><button class="done" data-do="close" data-id="'+k.id+'">✓ Done</button></div></div>';
+  return h+'</div>';
+}
+function listSchedule(){
+  const cal = calendar();
+  if(calSel) return cal + dayPanel(calSel);
+
+  const items = R.schedule.filter(x=>inSide(x) && x.when.slice(0,10) >= TODAY).sort((a,b)=>a.when<b.when?-1:1);
+  if(!items.length) return cal + '<div class="empty">Nothing ahead. Tap a day above, or put something in.</div>';
+  let last='', h=cal+'<div class="rows">';
+  for(const s of items){
+    const day = whenWord(s.when.slice(0,10)).toUpperCase();
+    if(day!==last){ h += '<div class="eyebrow" style="margin-top:14px">'+day+'</div>'; last=day; }
+    h += '<div class="row" data-id="'+s.id+'"><div class="body"><span class="tag">'+s.side+'</span>'
+      + '<h3>'+esc(s.what)+'</h3><div class="meta">'+clock(s.when)+(s.where?' · '+esc(s.where):'')+'</div>'
+      + (s.brief?'<div class="context">'+esc(s.brief)+'</div>':'')
+      + '</div><div class="rowacts"><button class="ghost danger" data-do="unschedule" data-id="'+s.id+'">Delete</button></div></div>';
+  }
+  return h+'</div>';
+}
+function listLog(){
+  const shown = R.log.slice(0, logShown);
+  return '<div class="logbanner">Every entry, approval, void and deletion, in order. '+R.log.length+' entries held.</div>'
+    + '<div class="logtable">' + shown.map(l =>
+        '<div class="logline"><div class="when">'+stamp(l.ts)+'</div><div class="who">'+l.who+'</div><div class="what">'+esc(l.what)+'</div></div>').join('') + '</div>'
+    + (R.log.length > logShown ? '<button class="btn more" data-do="more">Show '+Math.min(PAGE,R.log.length-logShown)+' more</button>' : '');
+}
+
+/* =========================================================
+   4. THE 07:00 SEND + EXPORTS
+   ========================================================= */
+function buildSend(){
+  const L = ['HELM — ' + new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}), ''];
+  const late = D.slipped.slice().sort((a,b)=>a.due<b.due?-1:1);
+  if(late.length || D.dueToday.length){
+    L.push('DEADLINES');
+    late.forEach(k=>L.push('• ['+k.side+'] '+k.what+' — '+(-gap(TODAY,k.due))+'d LATE ('+k.owner+')'));
+    D.dueToday.forEach(k=>L.push('• ['+k.side+'] '+k.what+' — due today ('+k.owner+')'));
+    L.push('');
+  }
+  if(D.openDecisions.length){
+    L.push('WAITING ON YOU');
+    D.openDecisions.forEach(d=>L.push('• ['+d.side+'] '+d.title+(d.amount?' — '+rp(d.amount):'')+' — needed '+whenWord(d.by)));
+    L.push('');
+  }
+  const soon = R.schedule.filter(s=>s.when.slice(0,10)>=TODAY).sort((a,b)=>a.when<b.when?-1:1).slice(0,5);
+  if(soon.length){
+    L.push('DIARY');
+    soon.forEach(s=>L.push('• '+s.when.slice(0,10)+' '+clock(s.when)+' — '+s.what+(s.where?' ('+s.where+')':'')));
+    L.push('');
+  }
+  L.push('MONEY','• Committed exposure: '+rp(D.committed)+' of '+rp(R.config.monthCap));
+  const owed = R.money.filter(m=>m.direction==='out'&&m.settled==='owed').length;
+  if(owed) L.push('• Promised and unpaid: '+owed+' item'+(owed===1?'':'s'));
+  const text = L.join('\n');
+  document.getElementById('sendText').value = text;
+  document.getElementById('sendBox').hidden = false;
+  navigator.clipboard?.writeText(text).then(()=>toast('The 07:00 send is on your clipboard.'),()=>{});
+}
+function download(name, content, type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type})); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- theme (per device, never in the shared record) ---------- */
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  const b = document.getElementById('themeBtn');
+  if(b){
+    b.textContent = t === 'light' ? '☾' : '☀';
+    b.setAttribute('aria-label', t === 'light' ? 'Switch to dark' : 'Switch to light');
+  }
+}
+const currentTheme = () => document.documentElement.dataset.theme || 'dark';
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg,bad){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.toggle('bad',!!bad); el.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),4000);
+}
+
+/* =========================================================
+   5. ONE DELEGATED HANDLER — no per-row listeners
+   ========================================================= */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button');
+  if(!t || !R) return;
+  const id = t.dataset.id;
+  const find = arr => arr.find(x=>x.id===id);
+
+  if(t.id==='asTeuku' || t.id==='asGunawan'){
+    me = t.id==='asTeuku' ? 'Teuku' : 'Gunawan';
+    document.getElementById('sendBox').hidden = true;
+    paintAll();
+    Store.set(KEY_ME, me, false).catch(()=>{});
+    return;
+  }
+  if(t.dataset.tab){ tab=t.dataset.tab; logShown=PAGE; calSel=null; calMonth=null; paintChrome(); paintForm(); paintList(); return; }
+  if(t.dataset.side){ side=t.dataset.side; paintChrome(); paintList(); return; }
+  if(t.id==='themeBtn'){
+    const next = currentTheme() === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+    Store.set(KEY_THEME, next, false).catch(()=>{});
+    return;
+  }
+  if(t.id==='buildSend') return buildSend();
+  if(t.id==='exportLedger'){
+    const head=['date','side','what','bucket','direction','amount','settled','repeats'];
+    download('helm-ledger-'+TODAY+'.csv',
+      [head.join(',')].concat(R.money.map(m=>head.map(k=>'"'+String(m[k]??'').replace(/"/g,'""')+'"').join(','))).join('\n'),'text/csv');
+    return commit(()=>note('Exported the ledger'));
+  }
+  if(t.id==='restore'){ return document.getElementById('restoreFile').click(); }
+  if(t.id==='fullBackup'){
+    download('helm-backup-'+TODAY+'.json', JSON.stringify(R,null,2), 'application/json');
+    return commit(()=>note('Took a full backup'));
+  }
+
+  const act = t.dataset.do;
+  if(!act) return;
+  if(t.dataset.busy) return;               // hard stop on double-fire
+  t.dataset.busy = '1'; setTimeout(()=>{ delete t.dataset.busy; }, 400);
+
+  switch(act){
+    case 'more': logShown += PAGE; return paintList();
+
+    case 'toggleclosed': showClosed = !showClosed; return paintList();
+
+    case 'calprev':  calMonth = shiftMonth(calMonth||TODAY.slice(0,7), -1); calSel=null; return paintList();
+    case 'calnext':  calMonth = shiftMonth(calMonth||TODAY.slice(0,7),  1); calSel=null; return paintList();
+    case 'caltoday': calMonth = null; calSel = TODAY; return paintList();
+    case 'calday': {
+      const d = t.dataset.date;
+      calSel = (calSel === d) ? null : d;
+      if(d.slice(0,7) !== (calMonth||TODAY.slice(0,7))) calMonth = d.slice(0,7);
+      const when = document.getElementById('sWhen');
+      if(when && !when.value) when.value = d + 'T09:00';   // clicking a day pre-fills the form
+      return paintList();
+    }
+
+    case 'track': {
+      const what = val('kWhat');
+      if(!what) return toast('Say what is owed.', true);
+      const rec = {id:uid(),what,due:val('kDue')||TODAY,owner:val('kOwner'),from:val('kFrom')||'Sergio',
+                   side:val('kSide'),done:false,ts:Date.now()};
+      clearForm(['kWhat','kFrom']);
+      return commit(()=>{ R.deadlines.unshift(rec); note('Tracking "'+what+'" — due '+rec.due+', from '+rec.from); });
+    }
+    case 'close': {
+      const k = find(R.deadlines); if(!k) return;
+      t.closest('.row')?.classList.add('going');
+      return commit(()=>{ k.done=true; k.closedAt=Date.now(); k.closedBy=me; note('Closed "'+k.what+'"'); });
+    }
+    case 'drop': {
+      const k = find(R.deadlines); if(!k) return;
+      return commit(()=>{ R.deadlines = R.deadlines.filter(x=>x.id!==id); note('Voided "'+k.what+'"'); });
+    }
+    case 'raise': {
+      const title = val('dTitle');
+      if(!title) return toast('Say what needs a yes or no.', true);
+      const rec = {id:uid(),title,amount:Number(val('dAmount'))||0,by:val('dBy')||TODAY,side:val('dSide'),
+                   context:val('dContext'),status:'open',raisedBy:me,ts:Date.now()};
+      clearForm(['dTitle','dAmount','dContext']);
+      return commit(()=>{ R.decisions.unshift(rec); note('Raised "'+title+'"'); toast('Raised. It sits with Teuku now.'); });
+    }
+    case 'decide': {
+      const d = find(R.decisions); if(!d) return;
+      const v = t.dataset.verdict;
+      return commit(()=>{ d.status=v; d.closedBy=me; d.closedAt=Date.now();
+        note(v[0].toUpperCase()+v.slice(1)+' "'+d.title+'"'); });
+    }
+    case 'logmoney': {
+      const what = val('mWhat'), amount = Number(val('mAmount'))||0;
+      if(!what || !amount) return toast('An entry needs a name and an amount.', true);
+      const rec = {id:uid(),what,amount,direction:val('mDir'),date:val('mDate')||TODAY,side:val('mSide'),
+                   bucket:val('mBucket'),repeats:val('mRepeat'),settled:val('mSettled'),ts:Date.now()};
+      const reason = blocks(rec);
+      clearForm(['mWhat','mAmount','mBucket']);
+      return commit(()=>{
+        if(reason){
+          R.decisions.unshift({id:uid(),title:what,amount,by:rec.date,side:rec.side,
+            context:'Logged as spend, held as a decision because '+reason+'.',status:'open',raisedBy:me,ts:Date.now()});
+          note('Held "'+what+'" as a decision — '+reason);
+          toast('Held as a decision: '+reason+'.', true);
+        } else {
+          R.money.unshift(rec); note('Logged "'+what+'" '+rp(amount)+' ('+rec.settled+')'); toast('Logged.');
+        }
+      });
+    }
+    case 'settle': {
+      const m = find(R.money); if(!m) return;
+      return commit(()=>{ m.settled='paid'; note('Marked "'+m.what+'" paid'); });
+    }
+    case 'voidmoney': {
+      const m = find(R.money); if(!m) return;
+      return commit(()=>{ R.money = R.money.filter(x=>x.id!==id); note('Voided "'+m.what+'" '+rp(m.amount)); });
+    }
+    case 'schedule': {
+      const what = val('sWhat'), when = val('sWhen');
+      if(!what || !when) return toast('A diary item needs a name and a time.', true);
+      const rec = {id:uid(),what,when,where:val('sWhere'),side:val('sSide'),brief:val('sBrief'),ts:Date.now()};
+      clearForm(['sWhat','sWhere','sBrief']);
+      return commit(()=>{ R.schedule.unshift(rec); note('Put "'+what+'" in the diary for '+when.slice(0,10)); toast('In the diary.'); });
+    }
+  }
+});
+
+/* restore from a backup file */
+document.addEventListener('change', e => {
+  if(e.target.id!=='restoreFile' || !e.target.files?.length) return;
+  const f = e.target.files[0];
+  f.text().then(txt => {
+    let parsed; try{ parsed = JSON.parse(txt); }catch(_){ return toast('That file is not a Helm backup.', true); }
+    if(!parsed || !Array.isArray(parsed.deadlines)) return toast('That file is not a Helm backup.', true);
+    R = parsed;
+    commit(()=>note('Restored a backup — '+(R.log?.length||0)+' entries'));
+    paintAll();
+    toast('Restored.');
+  });
+  e.target.value='';
+});
+
+/* cap edits — Teuku only, fires on blur so it never saves mid-keystroke */
+document.addEventListener('change', e => {
+  if(!R) return;
+  if(e.target.id!=='capItem' && e.target.id!=='capMonth') return;
+  const which = e.target.id==='capItem' ? 'itemCap' : 'monthCap';
+  const v = Math.max(0, Number(e.target.value)||0);
+  commit(()=>{ R.config[which]=v; note('Set the '+(which==='itemCap'?'single-item':'exposure')+' cap to '+rp(v)); });
+});
+
+/* =========================================================
+   6. BOOT + 20s RE-READ (string compare, no deep diff)
+   ========================================================= */
+(async function(){
+  TODAY = iso(new Date());
+  try{ const th = await Store.get(KEY_THEME, false); if(th && ['light','dark'].includes(th.value)) applyTheme(th.value); }
+  catch(_){ applyTheme(currentTheme()); }
+  try{ const w = await Store.get(KEY_ME, false); if(w && PEOPLE.includes(w.value)) me = w.value; }catch(_){}
+  await load();
+  paintAll();
+
+  window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', async ev => {
+    try{ await Store.get(KEY_THEME, false); }      // a stored choice wins
+    catch(_){ applyTheme(ev.matches ? 'light' : 'dark'); }
+  });
+
+  setInterval(async () => {
+    if(dirty || flushing) return;                       // our write wins; don't fight it
+    if(document.hidden) return;                         // no polling on a background tab
+    const a = document.activeElement;
+    if(a && ['INPUT','TEXTAREA','SELECT'].includes(a.tagName)) return;
+    try{
+      const got = await Store.get(KEY, true);
+      if(got && got.value !== lastRaw){
+        lastRaw = got.value;
+        R = JSON.parse(got.value);
+        paintAll();
+      }
+      setSync('ok');
+    }catch(_){}
+  }, 20000);
+})();
+</script>
+</body>
+</html>
